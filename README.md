@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TEXHOL - 홀덤펍 예약관리 시스템
 
-## Getting Started
+전국 홀덤펍 실시간 예약 및 매장 관리 시스템
 
-First, run the development server:
+## 🚀 Quick Start
 
 ```bash
-npm run dev
-# or
+# Install dependencies
+yarn install
+
+# Start development server
 yarn dev
-# or
-pnpm dev
-# or
-bun dev
+
+# Build for production
+yarn build
+
+# Start production server
+yarn start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 🛠️ Tech Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Framework**: Next.js 16.2.4 (App Router)
+- **Language**: TypeScript 5.x
+- **Styling**: Tailwind CSS v4
+- **State Management**: Zustand 5.0.12
+- **Package Manager**: Yarn
 
-## Learn More
+## 📁 Project Structure
 
-To learn more about Next.js, take a look at the following resources:
+See [CLAUDE.md](./CLAUDE.md) for detailed architecture documentation.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 📝 Documentation
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- [CLAUDE.md](./CLAUDE.md) - Technical documentation
+- [CONTEXT.md](./CONTEXT.md) - Development progress & TODO
 
-## Deploy on Vercel
+## 🎯 Features
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- ✅ 매장 목록 및 상세
+- ✅ Manager Mode 토글
+- ✅ 예약 관리
+- ✅ 플레이어 관리 (등록, 리바이, Sit Out)
+- ✅ 결제 추적 (현금/카드/포인트)
+- ✅ 실시간 게임 통계
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 📄 License
+
+MIT
