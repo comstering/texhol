@@ -2,7 +2,7 @@
 
 **프로젝트**: texhol  
 **목적**: 전국 홀덤펍 예약관리 시스템  
-**마지막 업데이트**: 2026-04-23
+**마지막 업데이트**: 2026-04-22
 
 ## 현재 상태
 
@@ -45,6 +45,19 @@
 - 게임 상태 변경 (RECRUITING → EARLY_CLOSE → CLOSED)
 
 ## 최근 변경 사항
+
+### 2026-04-22 (UI 디자인 복원)
+- 🎨 **원본 디자인 완전 복원** (~/Downloads/texhol-예약-관리-시스템 참조)
+- ✨ 타입 시스템 개선 (PaymentMethod → string union, ReBuyRecord 구조 변경)
+- 🔧 모든 컴포넌트 원본 스타일링 적용
+  - Header: 회전 로고, Manager Mode 배지
+  - GameHeader: Glass-card, ENTRIES/ALIVE/WAITING stats
+  - ReservationList: 다중 이름 입력, 검색, EditableName, 예약 취소
+  - ActivePlayersList: Re-buy 히스토리 badges, Sit Out, EditableName
+  - PaymentMethodModal: 현금/카드/매장포인트 버튼 스타일
+  - PaymentStatsModal: 결제 통계 glass-card 스타일
+- 📝 EditableName 컴포넌트 추가 (클릭하여 이름 수정)
+- 🔄 Store actions 확장 (cancelReservation, updateReservationName, updatePlayerName)
 
 ### 2026-04-23 (재구성)
 - 🔥 **전체 프로젝트 재구성** (완전히 새로 시작)

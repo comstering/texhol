@@ -28,9 +28,9 @@ yarn-debug.log*
 yarn-error.log*
 
 # env files
-.env
 .env*.local
-.env.production
+# .env.production은 배포 플랫폼에서 환경 변수로 override 하는 경우 주석 해제
+# .env.production
 
 # vercel
 .vercel
@@ -42,3 +42,9 @@ next-env.d.ts
 # ide
 .vscode
 .idea
+
+# markdown docs
+# Only README.md and CONTEXT.md are intended to be committed.
+*.md
+!README.md
+!CONTEXT.md
