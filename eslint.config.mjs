@@ -17,6 +17,7 @@ const eslintConfig = [
       "build/**",
       "next-env.d.ts",
       "tsconfig.tsbuildinfo",
+      ".claude/**",
     ],
   },
 ];
