@@ -1,22 +1,18 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "TEXHOL - 홀덤펍 예약 관리 시스템",
-  description: "전국 홀덤펍 실시간 예약 및 매장 관리 시스템",
+  title: "TEXHOL",
 };
 
-const RootLayout: React.FC<Readonly<{
+export default function RootLayout({
+  children,
+}: Readonly<{
   children: React.ReactNode;
-}>> = ({ children }) => {
+}>) {
   return (
     <html lang="ko">
-      <body className="font-sans">
-        <Providers>{children}</Providers>
-      </body>
+      <body>{children}</body>
     </html>
   );
-};
-
-export default RootLayout;
+}
