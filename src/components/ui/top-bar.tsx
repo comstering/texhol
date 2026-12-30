@@ -10,7 +10,8 @@ export function TopBar({
   action,
 }: {
   title: string;
-  back?: { href: string; label: string };
+  /** disabled: 저장 중에는 벗어나지 못하게 한다. */
+  back?: { href: string; label: string; disabled?: boolean };
   /** P-01처럼 서비스 이름을 앞에 붙인다. */
   brand?: boolean;
   /** 오른쪽 행동 1개 */
@@ -18,7 +19,12 @@ export function TopBar({
 }) {
   return (
     <header className="flex min-h-16 items-center gap-2 border-b border-line bg-surface py-2 pr-[max(12px,env(safe-area-inset-right))] pl-[max(12px,env(safe-area-inset-left))] pt-[max(8px,env(safe-area-inset-top))]">
-      {back ? (
+      {back?.disabled ? (
+        // href 없는 a는 눌러도 이동하지 않는다.
+        <a role="link" aria-disabled="true" aria-label={back.label} className={`${iconButtonClass} opacity-45`}>
+          <CaretLeft weight="bold" aria-hidden />
+        </a>
+      ) : back ? (
         <Link href={back.href} aria-label={back.label} className={iconButtonClass}>
           <CaretLeft weight="bold" aria-hidden />
         </Link>
