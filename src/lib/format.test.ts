@@ -5,6 +5,7 @@ import {
   formatWon,
   MAX_AMOUNT_DIGITS,
   parseAmount,
+  formatBusinessDate,
 } from "./format.ts";
 
 test("빈 칸은 0이 아니라 null이다", () => {
@@ -36,4 +37,8 @@ test("커서는 같은 숫자 뒤에 남는다", () => {
   assert.equal(caretAfterDigits("50,000", 2), 2);
   assert.equal(caretAfterDigits("50,000", 3), 4);
   assert.equal(caretAfterDigits("50,000", 9), 6);
+});
+
+test("영업일은 요일까지 보인다", () => {
+  assert.equal(formatBusinessDate("2026-12-31"), "12월 31일 (목)");
 });

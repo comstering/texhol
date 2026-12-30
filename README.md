@@ -18,6 +18,7 @@
 yarn install
 yarn dev      # http://localhost:3000 (GRAPHQL_URL의 서버를 쓴다)
 yarn mock     # 서버가 없을 때: 예시 데이터를 주는 GraphQL 서버(4000). MOCK_DELAY_MS로 지연
+              # 로그인 예시 계정은 mock/data.mjs에 있다
 yarn dev:mock # 다른 터미널에서, mock에 붙여 실행
 yarn test     # Node 22.18 이상(.ts를 바로 실행)
 yarn lint

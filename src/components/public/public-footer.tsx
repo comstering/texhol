@@ -6,6 +6,9 @@ export function PublicFooter() {
       <Link href="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-3">
         개인정보처리방침
       </Link>
+      <Link href="/login" className="inline-flex min-h-11 items-center underline underline-offset-3">
+        매장 스태프 로그인
+      </Link>
     </footer>
   );
 }

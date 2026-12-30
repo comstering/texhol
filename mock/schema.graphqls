@@ -1,9 +1,50 @@
-# 개발용 mock의 스키마. texhol-server의 v2 초안(4ee3114)에서 지금 화면이 쓰는 공개 부분만 옮겼다.
+# 개발용 mock의 스키마. texhol-server의 v2 초안(4ee3114)에서 지금 화면이 쓰는 부분만 옮겼다.
 # 계약의 기준은 서버 스키마다. 서버가 바뀌면 여기를 맞춘다.
 
 type Query {
   publicStores: [PublicStore!]!
   publicStore(id: ID!): PublicStore
+
+  me: Account!
+  businessDay: BusinessDay!
+}
+
+type Mutation {
+  login(input: LoginInput!): LoginPayload!
+  logout: Boolean!
+}
+
+input LoginInput {
+  loginId: String!
+  password: String!
+}
+
+type LoginPayload {
+  expiresAt: String!
+  account: Account!
+}
+
+type Account {
+  id: ID!
+  loginId: String!
+  name: String!
+  role: Role!
+  active: Boolean!
+  store: Store!
+}
+
+enum Role {
+  OWNER
+  STAFF
+}
+
+type Store {
+  id: ID!
+  name: String!
+}
+
+type BusinessDay {
+  date: String!
 }
 
 type PublicStore {

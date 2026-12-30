@@ -8,6 +8,18 @@ export function formatWon(value: number): string {
   return `${number.format(value)}원`;
 }
 
+const businessDate = new Intl.DateTimeFormat("ko-KR", {
+  month: "long",
+  day: "numeric",
+  weekday: "short",
+  timeZone: "UTC",
+});
+
+/** 영업일 "YYYY-MM-DD" → "12월 31일 (목)". 시간대에 흔들리지 않게 UTC로 읽고 쓴다. */
+export function formatBusinessDate(date: string): string {
+  return businessDate.format(new Date(`${date}T00:00:00Z`));
+}
+
 /** 금액 입력의 최대 자릿수. GraphQL Int(32비트)를 넘지 않게 한다. */
 export const MAX_AMOUNT_DIGITS = 9;
 

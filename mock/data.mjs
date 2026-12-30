@@ -54,3 +54,11 @@ export const stores = (origin) => [
     reservationUrl: "https://example.com/reserve",
   }),
 ];
+
+/** 개발용 로그인. 지어낸 값이며 mock 서버에서만 통한다. */
+export const mockPassword = "texhol-mock-1234";
+
+export const accounts = [
+  { id: "1", loginId: "owner", name: "예시 점장", role: "OWNER", active: true, store: { id: "1", name: "예시 샤로수점" } },
+  { id: "2", loginId: "staff", name: "예시 스태프", role: "STAFF", active: true, store: { id: "1", name: "예시 샤로수점" } },
+];
