@@ -38,6 +38,8 @@ export default async function StorePage({ params }: Props) {
   if (!store) notFound();
 
   const games = sortTodayGames(store.todayGames);
+  // 안내문과 링크 중 하나라도 있으면 보인다(AC-108).
+  const reservationNotice = store.reservationNotice?.trim();
   const reservationUrl = httpUrl(store.reservationUrl);
   const jsonLd = localBusinessJsonLd(store, siteUrl(pagePath(store.id)));
 
@@ -107,10 +109,12 @@ export default async function StorePage({ params }: Props) {
           )}
         </section>
 
-        {store.reservationNotice ? (
+        {reservationNotice || reservationUrl ? (
           <section className="mt-6">
             <h2 className="mb-2 text-xl font-bold">예약 방법</h2>
-            <p className="mb-3 whitespace-pre-line wrap-anywhere">{store.reservationNotice}</p>
+            {reservationNotice ? (
+              <p className="mb-3 whitespace-pre-line wrap-anywhere">{reservationNotice}</p>
+            ) : null}
             {reservationUrl ? (
               <a
                 href={reservationUrl}

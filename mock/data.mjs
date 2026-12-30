@@ -49,5 +49,8 @@ export const stores = (origin) => [
     imageUrl: `${origin}/images/missing.svg`,
     reservationNotice: "매장에 전화로 예약해 주세요.",
   }),
-  store("4", "이름이 아주 긴 예시 지점 노원 2호점 별관", "서울 노원"),
+  // 안내문 없이 링크만 있는 지점
+  store("4", "이름이 아주 긴 예시 지점 노원 2호점 별관", "서울 노원", {
+    reservationUrl: "https://example.com/reserve",
+  }),
 ];
