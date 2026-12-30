@@ -80,8 +80,10 @@ export default async function StorePage({ params }: Props) {
                     {game.startTime}
                   </p>
                   <div className="min-w-0">
-                    <p className="truncate font-bold">
-                      {game.name} {game.round}부
+                    {/* 이름만 줄이고 부는 항상 보인다(AC-105). */}
+                    <p className="flex gap-1 font-bold">
+                      <span className="min-w-0 truncate">{game.name}</span>
+                      <span className="flex-none">{game.round}부</span>
                     </p>
                     <p className="text-ink-2">
                       {game.minPlayers ? `최소 ${game.minPlayers}명` : "최소 인원 없음"}
