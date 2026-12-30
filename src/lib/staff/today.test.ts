@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closeSummary, settledOpenAttempts } from "./today.ts";
+import { closeSummary, leftBehind, settledOpenAttempts } from "./today.ts";
 
 test("마감 확인은 종료되지 않은 게임과 그 대기 예약만 센다", () => {
   assert.deepEqual(
@@ -29,4 +29,12 @@ test("결과를 모르던 게임 열기는 다음 부가 보이거나 영업일�
   assert.deepEqual(settledOpenAttempts([attempt], today("2026-12-31", 1)), [
     { gameId: null, message: "영업일이 바뀌었어요. 목록을 확인해 주세요." },
   ]);
+});
+
+test("영업일이 넘어가면 남은 게임이 있던 날을 마감 대상으로 남긴다", () => {
+  const seen = { date: "2026-12-30", games: 2, reservations: 6 };
+  assert.deepEqual(leftBehind(seen, "2026-12-31", null), seen);
+  assert.equal(leftBehind(seen, "2026-12-30", null), null);
+  assert.equal(leftBehind({ ...seen, games: 0 }, "2026-12-31", null), null);
+  assert.deepEqual(leftBehind({ date: "2026-12-31", games: 0, reservations: 0 }, "2026-12-31", seen), seen);
 });

@@ -87,7 +87,10 @@ export function GameBoard({ id }: { id: string }) {
             status: item.status,
           }))}
           currentId={id}
-          hrefFor={(gameId) => `/staff/games/${gameId}`}
+          // 지금 게임을 다시 누르면 보던 탭을 둔다.
+          hrefFor={(gameId) =>
+            gameId === id && tabParam ? `/staff/games/${gameId}?tab=${tab}` : `/staff/games/${gameId}`
+          }
         />
       ) : null}
       <div className="mx-auto grid w-full max-w-310 grid-cols-1 gap-3 px-4 py-3">

@@ -51,6 +51,21 @@ export function settledOpenAttempts(
   });
 }
 
+/** 마감할 영업일과 그날에 남은 수 */
+export type CloseTarget = { date: string; games: number; reservations: number };
+
+/**
+ * 화면을 연 채 06:00이 지나면 목록은 새 영업일이 된다. 보던 날에 남은 게임이 있었다면
+ * 그날을 마감할 수 있게 남긴다(AC-172). seen은 마지막으로 본 값, left는 이미 남겨 둔 값이다.
+ */
+export function leftBehind(
+  seen: CloseTarget,
+  date: string,
+  left: CloseTarget | null,
+): CloseTarget | null {
+  return seen.date && seen.date !== date && seen.games > 0 ? seen : left;
+}
+
 /** 영업 마감 확인에 보일 수: 종료가 아닌 게임과 그 대기 예약 */
 export function closeSummary(
   sessions: Pick<TodaySession, "status" | "waitingCount">[],

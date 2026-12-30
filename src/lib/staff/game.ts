@@ -31,11 +31,16 @@ export type GameData = {
 export const GAME_TABS = ["waiting", "entries", "payments"] as const;
 export type GameTab = (typeof GAME_TABS)[number];
 
-/** 대소문자·전각/반각을 같게 본다. */
-const fold = (value: string) => value.normalize("NFKC").toLocaleLowerCase("ko-KR");
+const lower = (value: string) => value.toLocaleLowerCase("ko-KR");
+/** 전각/반각도 같게 본다. 자모만 쓴 글자는 NFKC가 합쳐 버려 원문 비교를 함께 한다. */
+const fold = (value: string) => lower(value.normalize("NFKC"));
 
 /** 닉네임 일부로 찾는다(AC-128). 빈 검색어는 전부. */
 export function searchByNickname<T extends { nickname: string }>(items: T[], query: string): T[] {
-  const needle = fold(query.trim());
-  return needle ? items.filter((item) => fold(item.nickname).includes(needle)) : items;
+  const needle = query.trim();
+  if (!needle) return items;
+  return items.filter(
+    ({ nickname }) =>
+      fold(nickname).includes(fold(needle)) || lower(nickname).includes(lower(needle)),
+  );
 }
