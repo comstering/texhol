@@ -2,11 +2,11 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useToast } from "@/components/ui/toast";
 import { clientRequest } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/graphql";
+import { ApiError, isUnknownResult } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
 import { PAYMENT_LABEL, type PaymentMethod } from "@/lib/domain";
 import { formatWon } from "@/lib/format";
-import { SAVE_FAILED } from "@/lib/messages";
+import { SAVE_FAILED, SAVE_UNKNOWN } from "@/lib/messages";
 import { useMounted } from "@/lib/use-mounted";
 import {
   canPay,
@@ -21,6 +21,7 @@ import {
 import { useStaffData } from "./use-staff-data";
 
 const CHANGED = "다른 기기에서 바뀌었어요";
+const PAY_FAILED = "저장하지 못했어요. 연결을 확인하고 수단을 다시 눌러 주세요.";
 const CONFLICT = "앞서 누른 결제가 저장돼 있어요. 기록을 확인해 주세요.";
 
 function describe({ kind, nickname, method, amount }: PayAttempt) {
@@ -56,7 +57,7 @@ export function useGameDesk(query: string, variables: { id: string }) {
   const mounted = useMounted();
   const [panel, setPanel] = useState<PayTarget | null>(null);
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState("");
   const [limitHit, setLimitHit] = useState(false);
   const [returning, setReturning] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -75,7 +76,7 @@ export function useGameDesk(query: string, variables: { id: string }) {
 
   function closePanel() {
     setPanel(null);
-    setFailed(false);
+    setError("");
     setLimitHit(false);
   }
 
@@ -153,7 +154,7 @@ export function useGameDesk(query: string, variables: { id: string }) {
 
     paying.current = key;
     setSaving(true);
-    setFailed(false);
+    setError("");
     try {
       await clientRequest(kind === "checkin" ? CHECK_IN : REBUY, {
         input:
@@ -164,11 +165,19 @@ export function useGameDesk(query: string, variables: { id: string }) {
       await settle(describe(attempt));
     } catch (cause) {
       // 화면을 벗어났으면 결과만 알린다.
-      if (!mounted.current) return toast.show({ text: SAVE_FAILED, tone: "alert" });
+      const unsure = isUnknownResult(cause);
+      const leftScreen = () =>
+        toast.show({
+          text: unsure
+            ? `${describe(attempt)}이 저장됐는지 확인하지 못했어요. 기록을 확인해 주세요.`
+            : SAVE_FAILED,
+          tone: "alert",
+        });
+      if (!mounted.current) return leftScreen();
       const code = cause instanceof ApiError ? cause.code : "NETWORK";
       if (code === "UNAUTHENTICATED") return toLogin();
       const latest = await reload();
-      if (!mounted.current) return;
+      if (!mounted.current) return leftScreen();
       const failure = failureKind(code);
       if (failure === "limit") return setLimitHit(true);
       if (failure === "conflict") {
@@ -193,7 +202,8 @@ export function useGameDesk(query: string, variables: { id: string }) {
         const found = attempts.find((item) => latest && isRecorded(item, latest.gameSession));
         if (found) return await settle(recorded(found));
       }
-      setFailed(true);
+      // 다시 읽지도 못했으면 저장됐는지 모른다.
+      setError(unsure && !latest ? SAVE_UNKNOWN : PAY_FAILED);
     } finally {
       paying.current = null;
       if (mounted.current) setSaving(false);
@@ -207,7 +217,8 @@ export function useGameDesk(query: string, variables: { id: string }) {
       await clientRequest(SET_OUT, { input: { entryId: entry.id, out: false } });
       toast.show({ text: `${entry.nickname}님 복귀` });
     } catch (cause) {
-      if (!mounted.current) return toast.show({ text: SAVE_FAILED, tone: "alert" });
+      const failureText = isUnknownResult(cause) ? SAVE_UNKNOWN : SAVE_FAILED;
+      if (!mounted.current) return toast.show({ text: failureText, tone: "alert" });
       const code = cause instanceof ApiError ? cause.code : "NETWORK";
       if (code === "UNAUTHENTICATED") return toLogin();
       // 저장됐는데 응답만 잃었을 수 있다.
@@ -215,7 +226,8 @@ export function useGameDesk(query: string, variables: { id: string }) {
       const now = latest?.gameSession.entries.find((item) => item.id === entry.id);
       if (now?.status === "ALIVE") toast.show({ text: `${entry.nickname}님 복귀` });
       else if (failureKind(code) === "stale") toast.show({ text: CHANGED });
-      else toast.show({ text: SAVE_FAILED, tone: "alert" });
+      // 다시 읽어 없음을 확인했을 때만 "저장하지 못했어요"라고 한다.
+      else toast.show({ text: latest ? SAVE_FAILED : failureText, tone: "alert" });
     } finally {
       if (mounted.current) {
         await reload();
@@ -229,7 +241,7 @@ export function useGameDesk(query: string, variables: { id: string }) {
     busy,
     panel,
     saving,
-    failed,
+    error,
     limitHit,
     returning,
     adding,

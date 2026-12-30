@@ -66,6 +66,12 @@ export function parseNicknames(input: string): string[] {
   return [...new Set(input.split(/[,\n]/).map((name) => name.trim()).filter(Boolean))];
 }
 
+/** 닉네임 가운데 하나라도 대기나 참가에 있는지 */
+export function hasAny(session: GameSessionData, nicknames: string[]): boolean {
+  const present = [...session.reservations, ...session.entries].map((item) => item.nickname);
+  return nicknames.some((nickname) => present.includes(nickname));
+}
+
 export type RejectedNickname = {
   nickname: string;
   reason: "BLANK" | "TOO_LONG" | "ALREADY_WAITING" | "ALREADY_ENTERED";
@@ -145,6 +151,6 @@ export function failureKind(code: string) {
   if (code === "REBUY_LIMIT_EXCEEDED") return "limit";
   if (code === "REQUEST_ID_CONFLICT") return "conflict";
   if (STALE.has(code)) return "stale";
-  if (code === "INVALID_INPUT" || code === "FORBIDDEN") return "rejected";
+  if (code === "INVALID_INPUT" || code === "FORBIDDEN" || code === "OFFLINE") return "rejected";
   return "unknown";
 }

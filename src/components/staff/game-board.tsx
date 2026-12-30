@@ -116,7 +116,7 @@ export function GameBoard({ id, storeName }: { id: string; storeName: string }) 
         limit={overLimit}
         saving={desk.saving}
         blocked={desk.busy}
-        failed={desk.failed}
+        error={desk.error}
         onPay={desk.pay}
         onClose={desk.closePanel}
       />

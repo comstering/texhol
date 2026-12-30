@@ -8,11 +8,11 @@ import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { inputClass } from "@/components/ui/field";
 import { clientRequest } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/graphql";
+import { ApiError, isUnknownResult } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
 import type { Role } from "@/lib/domain";
 import { formatWon } from "@/lib/format";
-import { SAVE_FAILED } from "@/lib/messages";
+import { SAVE_FAILED, SAVE_UNKNOWN } from "@/lib/messages";
 import {
   settledOpenAttempts,
   type OpenableGame,
@@ -88,19 +88,20 @@ export function OpenGame({
       setUnknown((list) => list.filter((item) => item.gameId !== game.id));
       finish(text);
     } catch (cause) {
-      if (!mounted.current) return toast.show({ text: SAVE_FAILED, tone: "alert" });
+      const failureText = isUnknownResult(cause) ? SAVE_UNKNOWN : SAVE_FAILED;
+      if (!mounted.current) return toast.show({ text: failureText, tone: "alert" });
       if (cause instanceof ApiError && cause.code === "UNAUTHENTICATED") {
         return router.replace(loginHref("/staff"));
       }
       // 저장됐는데 응답만 잃었을 수 있다. 다시 읽어 확인한다.
       const latest = await reload();
-      if (!mounted.current) return;
+      if (!mounted.current) return toast.show({ text: failureText, tone: "alert" });
       const attempt = { date, gameId: game.id, name: game.name, round: game.nextRound };
       // 그 사이 06:00이 지났거나 열려 있으면 목록을 보게 한다.
       const [outcome] = settledOpenAttempts([attempt], latest);
       if (outcome) return finish(outcome.message);
       setUnknown((list) => [...list.filter((item) => item.gameId !== game.id), attempt]);
-      setError(SAVE_FAILED);
+      setError(latest ? SAVE_FAILED : failureText);
     } finally {
       if (mounted.current) setPendingId(null);
     }

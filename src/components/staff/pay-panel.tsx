@@ -17,7 +17,7 @@ export function PayPanel({
   limit,
   saving,
   blocked,
-  failed,
+  error,
   onPay,
   onClose,
 }: {
@@ -29,7 +29,8 @@ export function PayPanel({
   saving: boolean;
   /** 다른 줄의 저장을 기다리는 중 */
   blocked: boolean;
-  failed: boolean;
+  /** 저장 실패 안내. 없으면 빈 값 */
+  error: string;
   onPay: (method: PaymentMethod, amount: number, allowOverLimit: boolean) => void;
   onClose: () => void;
 }) {
@@ -60,7 +61,7 @@ export function PayPanel({
   // 펼친 줄 전체가 고정 탭·버튼에 가리지 않게 한다(줄의 scroll-margin).
   useEffect(() => {
     panelRef.current?.closest("li")?.scrollIntoView({ block: "nearest" });
-  }, [warn, failed, blank]);
+  }, [warn, error, blank]);
 
   function choose(method: PaymentMethod) {
     if (amount === null) {
@@ -128,7 +129,7 @@ export function PayPanel({
           ) : null}
         </p>
         <p role="alert" className="text-sm font-semibold text-danger empty:sr-only">
-          {failed ? "저장하지 못했어요. 연결을 확인하고 수단을 다시 눌러 주세요." : ""}
+          {error}
         </p>
       </div>
     </div>

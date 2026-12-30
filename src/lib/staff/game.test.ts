@@ -110,6 +110,7 @@ test("요청 키는 대상마다 하나이고 거절된 결제는 저장 확인�
   assert.equal(failureKind("ALREADY_JOINED"), "stale");
   assert.equal(failureKind("REBUY_LIMIT_EXCEEDED"), "limit");
   assert.equal(failureKind("FORBIDDEN"), "rejected");
+  assert.equal(failureKind("OFFLINE"), "rejected");
   assert.equal(failureKind("NETWORK"), "unknown");
   assert.equal(failureKind("INTERNAL_ERROR"), "unknown");
 });

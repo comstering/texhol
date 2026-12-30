@@ -11,16 +11,18 @@ import { PayButton, PayButtonRow } from "@/components/ui/payment";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { clientRequest } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/graphql";
+import { ApiError, isUnknownResult } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
 import { PAYMENT_LABEL, PAYMENT_METHODS, type PaymentMethod } from "@/lib/domain";
 import { formatWon } from "@/lib/format";
-import { SAVE_FAILED } from "@/lib/messages";
+import { SAVE_FAILED, SAVE_UNKNOWN } from "@/lib/messages";
 import {
   MAX_NICKNAMES,
   MAX_PAYMENT,
+  hasAny,
   parseNicknames,
   partialMessage,
+  type GameData,
   type GameSessionData,
   type RejectedNickname,
 } from "@/lib/staff/game";
@@ -49,7 +51,7 @@ export function AddGuests({
   open: boolean;
   session: GameSessionData;
   onClose: () => void;
-  reload: () => Promise<unknown>;
+  reload: () => Promise<GameData | null>;
 }) {
   const [busy, setBusy] = useState(false);
   const namesRef = useRef<HTMLTextAreaElement>(null);
@@ -82,7 +84,7 @@ function GuestForm({
   busy: boolean;
   setBusy: (busy: boolean) => void;
   onDone: () => void;
-  reload: () => Promise<unknown>;
+  reload: () => Promise<GameData | null>;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -115,7 +117,7 @@ function GuestForm({
   async function send(
     mutation: string,
     field: "addReservations" | "addWalkInEntries",
-    input: Record<string, unknown>,
+    input: { nicknames: string[] } & Record<string, unknown>,
     successText: (added: number) => string,
   ) {
     const key = JSON.stringify([field, input]);
@@ -140,15 +142,21 @@ function GuestForm({
         toast.show({ text: partialMessage(added.length, rejected), tone: "alert" });
       }
     } catch (cause) {
-      if (!mounted.current) return toast.show({ text: SAVE_FAILED, tone: "alert" });
+      const unsure = isUnknownResult(cause);
+      const failureText = unsure ? SAVE_UNKNOWN : SAVE_FAILED;
+      if (!mounted.current) return toast.show({ text: failureText, tone: "alert" });
       if (cause instanceof ApiError && cause.code === "UNAUTHENTICATED") {
         return router.replace(loginHref(`${window.location.pathname}${window.location.search}`));
       }
+      // 다시 읽어 아무도 없을 때만 "저장하지 못했어요"라고 한다.
+      const latest = unsure ? await reload() : null;
+      if (!mounted.current) return toast.show({ text: failureText, tone: "alert" });
       // 영업일이 지난 게임은 화면이 바뀌며 시트가 닫혀 안내가 보이지 않는다.
       if (cause instanceof ApiError && cause.code === "FORBIDDEN") {
         toast.show({ text: "손님을 추가하지 못했어요", tone: "alert" });
       }
-      setError(SAVE_FAILED);
+      const checked = latest && !hasAny(latest.gameSession, input.nicknames);
+      setError(checked ? SAVE_FAILED : failureText);
     } finally {
       if (mounted.current) {
         setBusy(false);
