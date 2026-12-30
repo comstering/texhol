@@ -21,8 +21,10 @@ test("음수 기호와 구분자는 버린다", () => {
   assert.equal(parseAmount("50,000원"), 50000);
 });
 
-test("자릿수를 넘는 입력은 잘라 낸다", () => {
-  assert.equal(String(parseAmount("9".repeat(20))).length, MAX_AMOUNT_DIGITS);
+test("자릿수를 넘는 입력은 받지 않는다", () => {
+  assert.equal(parseAmount("1,500,000,000"), undefined);
+  assert.equal(parseAmount("9".repeat(20)), undefined);
+  assert.equal(parseAmount("9".repeat(MAX_AMOUNT_DIGITS)), 999_999_999);
 });
 
 test("원 단위 표시", () => {

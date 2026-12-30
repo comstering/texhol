@@ -14,12 +14,15 @@ export function Sheet({
   title,
   onClose,
   busy = false,
+  describedBy,
   children,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   busy?: boolean;
+  /** 대화상자 설명으로 읽을 요소의 id */
+  describedBy?: string;
   children: React.ReactNode;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -61,18 +64,24 @@ export function Sheet({
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
+      aria-describedby={describedBy}
       // Esc는 keydown에서 막아야 연달아 눌러도 닫히지 않는다.
+      // 대화상자를 겹치면 React가 이벤트를 바깥으로 올리므로 안쪽 것만 처리한다.
       onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
+        if (event.key !== "Escape" && event.code !== "Escape") return;
         event.preventDefault();
-        if (!busy) onClose();
+        event.stopPropagation();
+        // 한글 조합 중의 Esc는 조합 취소다.
+        if (!busy && !event.nativeEvent.isComposing) onClose();
       }}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (!busy) onClose();
       }}
       // 뒤로 가기 제스처처럼 cancel 없이 닫히는 경우. 저장 중이면 다시 연다.
-      onClose={() => {
+      onClose={(event) => {
+        if (event.target !== event.currentTarget) return;
         const dialog = dialogRef.current;
         if (!open || !dialog || dialog.open) return;
         if (!busy) return onClose();

@@ -11,10 +11,15 @@ export function formatWon(value: number): string {
 /** 금액 입력의 최대 자릿수. GraphQL Int(32비트)를 넘지 않게 한다. */
 export const MAX_AMOUNT_DIGITS = 9;
 
-/** 입력 문자열에서 숫자만 남긴다. 빈 칸은 null(0원과 구분한다). */
-export function parseAmount(input: string): number | null {
-  const digits = input.replace(/\D/g, "").slice(0, MAX_AMOUNT_DIGITS);
-  return digits === "" ? null : Number(digits);
+/**
+ * 입력 문자열에서 숫자만 남긴다. 빈 칸은 null(0원과 구분한다).
+ * 자릿수를 넘으면 잘라서 다른 금액을 만들지 않고 undefined를 돌려준다.
+ */
+export function parseAmount(input: string): number | null | undefined {
+  const digits = input.replace(/\D/g, "");
+  if (digits === "") return null;
+  const value = Number(digits);
+  return value < 10 ** MAX_AMOUNT_DIGITS ? value : undefined;
 }
 
 /**

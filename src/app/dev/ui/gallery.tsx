@@ -34,6 +34,7 @@ export function Gallery() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [nestedOpen, setNestedOpen] = useState(false);
 
   const fakeSave = () => {
     setSaving(true);
@@ -203,7 +204,19 @@ export function Gallery() {
           </PayButtonRow>
           {saving ? <p className="text-sm font-semibold">저장 중…</p> : null}
           <Button onClick={() => show({ text: "시트 안 알림이에요" })}>시트 안에서 알림</Button>
+          <Button variant="dangerOutline" disabled={saving} onClick={() => setNestedOpen(true)}>
+            시트 위에 확인 열기
+          </Button>
         </div>
+        <ConfirmDialog
+          open={nestedOpen}
+          title="리바이 1 기록을 삭제할까요?"
+          confirmLabel="삭제"
+          onConfirm={() => setNestedOpen(false)}
+          onClose={() => setNestedOpen(false)}
+        >
+          삭제한 기록은 되돌릴 수 없어요.
+        </ConfirmDialog>
       </Sheet>
 
       <ConfirmDialog

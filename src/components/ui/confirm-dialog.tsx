@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { Button } from "./button";
 import { Sheet } from "./sheet";
 
@@ -24,9 +25,11 @@ export function ConfirmDialog({
   error?: string;
   children: React.ReactNode;
 }) {
+  const bodyId = useId();
+
   return (
-    <Sheet open={open} title={title} onClose={onClose} busy={pending}>
-      <div className="mb-3">{children}</div>
+    <Sheet open={open} title={title} onClose={onClose} busy={pending} describedBy={bodyId}>
+      <div id={bodyId} className="mb-3">{children}</div>
       <p role="alert" className="mb-3 rounded-control border border-danger px-3 py-2.5 text-sm font-semibold text-danger empty:sr-only">
         {error}
       </p>

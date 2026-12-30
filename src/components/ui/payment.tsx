@@ -36,8 +36,8 @@ export function PayButtonRow({ children }: { children: React.ReactNode }) {
 /* 모양 = 수단(원 현금, 네모 카드, 마름모 포인트), 채움 = 바인 / 테두리 = 리바이 */
 const CHIP_SHAPE: Record<PaymentMethod, string> = {
   CASH: "before:inset-0 before:rounded-full",
-  CARD: "before:inset-px before:rounded-[4px]",
-  POINTS: "before:inset-[3px] before:rounded-[4px] before:rotate-45",
+  CARD: "before:inset-px before:rounded-sm",
+  POINTS: "before:inset-[3px] before:rounded-sm before:rotate-45",
 };
 
 const CHIP_TONE: Record<PaymentMethod, Record<BuyInKind, string>> = {

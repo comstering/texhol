@@ -124,7 +124,7 @@ function ToastBody({
             onDone();
             action.onClick();
           }}
-          className="-my-2.5 -mr-2.5 min-h-11 flex-none rounded-control px-3 font-extrabold underline underline-offset-3"
+          className="-my-2.5 -mr-2.5 min-h-11 flex-none rounded-control px-3 font-extrabold underline underline-offset-3 focus-visible:outline-bg"
         >
           {action.label}
         </button>

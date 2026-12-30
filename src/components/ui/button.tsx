@@ -15,7 +15,7 @@ export const buttonVariants = cva(
       },
       size: {
         md: "min-h-12",
-        lg: "min-h-14 text-[17px]",
+        lg: "min-h-14",
       },
       wide: {
         true: "w-full",

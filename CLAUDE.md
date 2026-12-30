@@ -17,7 +17,7 @@
 ```bash
 yarn install
 yarn dev                         # http://localhost:3000
-yarn test                        # src/**/*.test.ts (node --test)
+yarn test                        # src/**/*.test.ts (node --test, Node 22.18 이상)
 yarn lint
 yarn build
 ENABLE_UI_GALLERY=1 yarn dev     # /dev/ui 에서 공통 컴포넌트 확인

@@ -28,7 +28,7 @@ export function SegmentedTabs<T extends string>({
           aria-pressed={tab.id === value}
           disabled={disabled}
           onClick={() => onChange(tab.id)}
-          className="min-h-11 rounded-[7px] font-semibold text-ink-2 aria-pressed:bg-seg-on aria-pressed:text-ink aria-pressed:shadow-sm disabled:opacity-45"
+          className="min-h-11 rounded-[calc(var(--radius-control)-3px)] font-semibold text-ink-2 aria-pressed:bg-seg-on aria-pressed:text-ink aria-pressed:shadow-sm disabled:opacity-45"
         >
           {tab.label}
         </button>
