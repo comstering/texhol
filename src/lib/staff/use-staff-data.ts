@@ -15,13 +15,10 @@ const POLL_MS = 8_000;
 export function useStaffData<T>({
   query,
   variables,
-  path,
 }: {
   query: string;
   /** 참조가 바뀌면 다시 읽는다. */
   variables?: Record<string, unknown>;
-  /** 로그인이 풀렸을 때 돌아올 화면 */
-  path: string;
 }) {
   const router = useRouter();
   const mounted = useMounted();
@@ -50,12 +47,15 @@ export function useStaffData<T>({
         inFlight.current -= 1;
         if (!mounted.current) return null;
         const code = cause instanceof ApiError ? cause.code : "NETWORK";
-        if (code === "UNAUTHENTICATED") router.replace(loginHref(path));
+        if (code === "UNAUTHENTICATED") {
+          // 보던 화면(탭 포함)으로 돌아온다.
+          router.replace(loginHref(`${window.location.pathname}${window.location.search}`));
+        }
         else if (request === latestRequest.current) setFailure(code);
         return null;
       },
     );
-  }, [query, variables, path, router, mounted]);
+  }, [query, variables, router, mounted]);
 
   useEffect(() => {
     void reload();

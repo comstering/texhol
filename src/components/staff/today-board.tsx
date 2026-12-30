@@ -32,7 +32,7 @@ export function TodayBoard({ role }: { role: Role }) {
     loadedAt,
     reload,
     retry,
-  } = useStaffData<TodayData>({ query: TODAY, path: "/staff" });
+  } = useStaffData<TodayData>({ query: TODAY });
 
   const sessions = today?.businessDay.gameSessions;
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowClockwise, CardsThree, MagnifyingGlass } from "@phosphor-icons/react/ssr";
 import { Button, buttonVariants, IconButton } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { GameSwitcher } from "@/components/ui/game-switcher";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Stats } from "@/components/ui/stats";
 import { StatusPill } from "@/components/ui/status-pill";
-import { searchByNickname, type GameData, type GameTab } from "@/lib/staff/game";
+import { GAME_TABS, searchByNickname, type GameData, type GameTab } from "@/lib/staff/game";
 import { useStaffData } from "@/lib/staff/use-staff-data";
 import { EntryList, PaymentTable, WaitingList } from "./game-panels";
 import { OfflineNotice } from "./offline-notice";
@@ -38,14 +39,15 @@ const GAME = `
 const MISSING = new Set(["NOT_FOUND", "FORBIDDEN", "INVALID_INPUT"]);
 
 /** S-03 본문 */
-export function GameBoard({ id, initialTab }: { id: string; initialTab: GameTab }) {
+export function GameBoard({ id }: { id: string }) {
   const variables = useMemo(() => ({ id }), [id]);
   const { data, failure, loadedAt, retry } = useStaffData<GameData>({
     query: GAME,
     variables,
-    path: `/staff/games/${id}`,
   });
-  const [tab, setTab] = useState(initialTab);
+  // 탭은 URL(?tab=)에서 읽는다. 뒤로 가기 뒤에도 주소와 같게 보인다.
+  const tabParam = useSearchParams().get("tab");
+  const tab = GAME_TABS.find((item) => item === tabParam) ?? "waiting";
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -68,6 +70,7 @@ export function GameBoard({ id, initialTab }: { id: string; initialTab: GameTab 
 
   const session = data?.gameSession;
   const failedToLoad = !data && failure !== null;
+  const searching = search.trim() !== "";
   const reservations = searchByNickname(session?.reservations ?? [], search);
   const entries = searchByNickname(session?.entries ?? [], search);
   // 휴대폰은 고른 탭만, 700px부터는 모두 보인다.
@@ -126,7 +129,11 @@ export function GameBoard({ id, initialTab }: { id: string; initialTab: GameTab 
               placeholder="닉네임 검색"
               autoComplete="off"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                // 넓은 화면에서 입력한 뒤 좁혀도 검색칸이 남게 한다(걸러진 것이 보여야 한다).
+                setSearchOpen(true);
+              }}
               className={inputClass}
             />
           </div>
@@ -151,10 +158,7 @@ export function GameBoard({ id, initialTab }: { id: string; initialTab: GameTab 
                 { id: "payments", label: "결제" },
               ]}
               value={tab}
-              onChange={(next) => {
-                setTab(next);
-                window.history.replaceState(null, "", `?tab=${next}`);
-              }}
+              onChange={(next) => window.history.replaceState(null, "", `?tab=${next}`)}
             />
             {!session ? (
               <Skeleton />
@@ -169,7 +173,7 @@ export function GameBoard({ id, initialTab }: { id: string; initialTab: GameTab 
                   ) : (
                     <EmptyState
                       icon={<CardsThree aria-hidden />}
-                      title={search ? "찾는 닉네임이 없어요" : "아직 참가자가 없어요"}
+                      title={searching ? "찾는 닉네임이 없어요" : "아직 참가자가 없어요"}
                     />
                   )}
                 </section>
@@ -183,7 +187,7 @@ export function GameBoard({ id, initialTab }: { id: string; initialTab: GameTab 
                     ) : (
                       <EmptyState
                         icon={<CardsThree aria-hidden />}
-                        title={search ? "찾는 닉네임이 없어요" : "대기 중인 예약이 없어요"}
+                        title={searching ? "찾는 닉네임이 없어요" : "대기 중인 예약이 없어요"}
                       />
                     )}
                   </section>

@@ -14,8 +14,11 @@ export const metadata: Metadata = {
 export default async function GamePage({ params, searchParams }: PageProps<"/staff/games/[id]">) {
   const { id } = await params;
   const { tab } = await searchParams;
+  const shownTab = GAME_TABS.find((item) => item === tab);
+  // 로그인 뒤 보던 탭으로 돌아온다.
+  const path = `/staff/games/${encodeURIComponent(id)}${shownTab ? `?tab=${shownTab}` : ""}`;
   const { me } = await staffQuery<{ me: { store: { name: string } } }>(
-    `/staff/games/${encodeURIComponent(id)}`,
+    path,
     "query Me { me { store { name } } }",
   );
 
@@ -27,7 +30,7 @@ export default async function GamePage({ params, searchParams }: PageProps<"/sta
         action={<LogoutButton />}
       />
       {/* key: 게임을 바꾸면 검색어와 읽은 값을 새로 시작한다. */}
-      <GameBoard key={id} id={id} initialTab={GAME_TABS.find((item) => item === tab) ?? "waiting"} />
+      <GameBoard key={id} id={id} />
     </>
   );
 }
