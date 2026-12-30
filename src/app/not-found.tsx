@@ -1,7 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Signpost } from "@phosphor-icons/react/ssr";
 import { buttonVariants } from "@/components/ui/button";
 import { TopBar } from "@/components/ui/top-bar";
+
+export const metadata: Metadata = {
+  title: "페이지를 찾을 수 없어요 | TEXHOL",
+};
 
 export default function NotFound() {
   return (

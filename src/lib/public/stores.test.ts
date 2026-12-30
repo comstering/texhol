@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filterStores, httpUrl, sortTodayGames, storeTitle } from "./stores.ts";
+import {
+  filterStores,
+  httpUrl,
+  localBusinessJsonLd,
+  sortTodayGames,
+  storeTitle,
+} from "./stores.ts";
 
 const stores = [
   { name: "예시 관악점", location: "서울" },
@@ -46,4 +52,22 @@ test("http(s)가 아닌 주소는 쓰지 않는다", () => {
   assert.equal(httpUrl("/relative"), null);
   assert.equal(httpUrl(""), null);
   assert.equal(httpUrl(null), null);
+});
+
+test("주소 없는 지점은 구조화 데이터를 넣지 않는다", () => {
+  const store = { name: "예시점", imageUrl: null };
+  assert.equal(localBusinessJsonLd({ ...store, address: null }, null), null);
+  assert.equal(localBusinessJsonLd({ ...store, address: "  " }, null), null);
+});
+
+test("구조화 데이터는 script를 벗어나지 못한다", () => {
+  const json = localBusinessJsonLd(
+    { name: "</script><b>", address: "예시로 1", imageUrl: "javascript:alert(1)" },
+    null,
+  )!;
+  assert.doesNotMatch(json, /</);
+  const data = JSON.parse(json);
+  assert.equal(data.name, "</script><b>");
+  assert.equal(data.address.streetAddress, "예시로 1");
+  assert.equal("image" in data, false);
 });

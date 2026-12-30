@@ -8,6 +8,8 @@ import { buildSchema, graphql } from "graphql";
 import { stores } from "./data.mjs";
 
 const port = Number(process.env.MOCK_PORT ?? 4000);
+/** 느린 서버를 흉내 낸다(로딩 표시 확인용). */
+const delay = Number(process.env.MOCK_DELAY_MS ?? 0);
 const origin = `http://127.0.0.1:${port}`;
 const schema = buildSchema(readFileSync(new URL("./schema.graphqls", import.meta.url), "utf8"));
 
@@ -32,6 +34,7 @@ createServer((request, response) => {
   let body = "";
   request.on("data", (chunk) => (body += chunk));
   request.on("end", async () => {
+    await new Promise((resolve) => setTimeout(resolve, delay));
     try {
       const { query, variables } = JSON.parse(body);
       const result = await graphql({ schema, source: query, rootValue, variableValues: variables });

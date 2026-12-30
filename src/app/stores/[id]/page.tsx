@@ -10,10 +10,10 @@ import { TopBar } from "@/components/ui/top-bar";
 import { getPublicStore } from "@/lib/api/public";
 import {
   httpUrl,
+  localBusinessJsonLd,
   sortTodayGames,
   storeDescription,
   storeTitle,
-  type StoreDetail,
 } from "@/lib/public/stores";
 import { siteUrl } from "@/lib/site";
 
@@ -33,28 +33,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-/** 지점 구조화 데이터(AC-165) */
-function localBusiness(store: StoreDetail) {
-  return JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "LocalBusiness",
-    name: store.name,
-    image: httpUrl(store.imageUrl) ?? undefined,
-    address: store.address ?? undefined,
-    url: siteUrl(pagePath(store.id)) ?? undefined,
-  }).replace(/</g, "\\u003c");
-}
-
 export default async function StorePage({ params }: Props) {
   const store = await getPublicStore((await params).id);
   if (!store) notFound();
 
   const games = sortTodayGames(store.todayGames);
   const reservationUrl = httpUrl(store.reservationUrl);
+  const jsonLd = localBusinessJsonLd(store, siteUrl(pagePath(store.id)));
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: localBusiness(store) }} />
+      {jsonLd ? (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      ) : null}
       <TopBar title={store.name} back={{ href: "/", label: "지점 찾기로" }} />
 
       <main className="mx-auto max-w-[640px] px-4 pt-4">

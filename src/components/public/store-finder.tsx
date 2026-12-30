@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
-import { CaretRight, MagnifyingGlass, MapPin } from "@phosphor-icons/react/ssr";
+import { useRef, useState } from "react";
+import { MagnifyingGlass, MapPin } from "@phosphor-icons/react/ssr";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/feedback";
 import { filterStores, type StoreSummary } from "@/lib/public/stores";
+import { RowIndicator } from "./row-indicator";
 import { StorePhoto } from "./store-photo";
 
 /** 지역·검색어는 주소(?region=&q=)에 남는다. */
@@ -18,6 +19,8 @@ export function StoreFinder({ stores }: { stores: StoreSummary[] }) {
   const [region, setRegion] = useState(() => params.get("region") ?? "");
   // 입력 중인 글자를 주소에서 되읽지 않는다(한글 조합이 끊긴다).
   const [query, setQuery] = useState(() => params.get("q") ?? "");
+
+  const regionRef = useRef<HTMLSelectElement>(null);
 
   // 주소의 지역은 목록에 있는 값만 쓴다.
   const selected = regions.includes(region) ? region : "";
@@ -36,6 +39,7 @@ export function StoreFinder({ stores }: { stores: StoreSummary[] }) {
     <>
       <div role="search" className="mb-4 grid max-w-[560px] grid-cols-[auto_minmax(0,1fr)] gap-2">
         <select
+          ref={regionRef}
           aria-label="지역"
           value={selected}
           onChange={(event) => update(event.target.value, query)}
@@ -89,7 +93,7 @@ export function StoreFinder({ stores }: { stores: StoreSummary[] }) {
                     {store.openGameCount ? `오늘 게임 ${store.openGameCount}개` : "오늘 열린 게임 없음"}
                   </span>
                 </div>
-                <CaretRight weight="bold" aria-hidden className="size-5 text-ink-2" />
+                <RowIndicator />
               </Link>
             </li>
           ))}
@@ -100,7 +104,15 @@ export function StoreFinder({ stores }: { stores: StoreSummary[] }) {
           title="조건에 맞는 지점이 없어요"
           description="지역이나 검색어를 바꿔 보세요."
         >
-          <Button onClick={() => update("", "")}>조건 초기화</Button>
+          <Button
+            onClick={() => {
+              update("", "");
+              // 누른 버튼이 사라지므로 첫 조건으로 초점을 옮긴다(휴대폰 키보드가 뜨지 않는 칸).
+              regionRef.current?.focus();
+            }}
+          >
+            조건 초기화
+          </Button>
         </EmptyState>
       )}
     </>

@@ -87,3 +87,23 @@ export function httpUrl(value: string | null | undefined): string | null {
     return null;
   }
 }
+
+/**
+ * 지점 구조화 데이터(AC-165). 주소가 없는 지점은 넣지 않는다(address가 필수 속성).
+ * 점장이 적은 값이 들어가므로 "<"를 바꿔 script를 벗어나지 못하게 한다.
+ */
+export function localBusinessJsonLd(
+  store: Pick<StoreDetail, "name" | "address" | "imageUrl">,
+  url: string | null,
+): string | null {
+  const address = store.address?.trim();
+  if (!address) return null;
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    name: store.name,
+    image: httpUrl(store.imageUrl) ?? undefined,
+    address: { "@type": "PostalAddress", streetAddress: address, addressCountry: "KR" },
+    url: url ?? undefined,
+  }).replace(/</g, "\\u003c");
+}
