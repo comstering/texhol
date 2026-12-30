@@ -1,1 +1,148 @@
-@import "tailwindcss";
+/* 클래스 탐색은 src만. 저장소의 문서(.claude 등)에서 CSS가 생기지 않게 한다. */
+@import "tailwindcss" source("../");
+
+/* 토큰: DESIGN-SPEC 3장 */
+@theme {
+  --color-bg: #e8ecf0;
+  --color-surface: #ffffff;
+  --color-surface-2: #f2f4f7;
+  --color-ink: #111820;
+  --color-ink-2: #4a5562;
+  --color-line: #d5dbe1; /* 구분선(장식) */
+  --color-control-line: #7a8591; /* 입력·버튼 테두리, 3:1 이상 */
+  --color-accent: #1f4fd1;
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: #e5ecfc;
+  --color-seg-on: #ffffff; /* 선택된 탭 */
+  --color-cash: #0b6e45;
+  --color-cash-ink: #ffffff;
+  --color-card: #6b3aa6;
+  --color-card-ink: #ffffff;
+  --color-points: #8a5200;
+  --color-points-ink: #ffffff;
+  --color-warn: #7d4e00;
+  --color-warn-soft: #fdeecb;
+  --color-danger: #b3261e;
+  --color-danger-ink: #ffffff;
+  --color-scrim: rgb(17 24 32 / 0.48);
+
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system,
+    BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+
+  --radius-control: 10px;
+  --radius-surface: 14px;
+  --shadow-sheet: 0 8px 28px rgb(17 24 32 / 0.16);
+
+  --breakpoint-tab: 43.75rem; /* 700px */
+  --breakpoint-desk: 68.75rem; /* 1100px */
+
+  --ease-out-quick: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-stamp: stamp 220ms var(--ease-out-quick);
+  --animate-rise: rise 200ms var(--ease-out-quick);
+  --animate-toast: toast-in 160ms var(--ease-out-quick);
+  --animate-pulse-soft: pulse-soft 1.2s ease-in-out infinite alternate;
+
+  @keyframes stamp {
+    from {
+      transform: scale(1.8);
+      opacity: 0;
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+  }
+  @keyframes toast-in {
+    from {
+      transform: translateY(8px);
+      opacity: 0;
+    }
+  }
+  @keyframes pulse-soft {
+    to {
+      opacity: 0.45;
+    }
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-bg: #161a21;
+      --color-surface: #1f252f;
+      --color-surface-2: #282f3b;
+      --color-ink: #eef1f6;
+      --color-ink-2: #aab4c2;
+      --color-line: #353e4c;
+      --color-control-line: #76818f;
+      --color-accent: #8fadff;
+      --color-accent-ink: #0d1733;
+      --color-accent-soft: #26345c;
+      --color-seg-on: #424d61;
+      --color-cash: #62d49d;
+      --color-cash-ink: #06231a;
+      --color-card: #c9a8f5;
+      --color-card-ink: #22103a;
+      --color-points: #f0bb5e;
+      --color-points-ink: #2b1a00;
+      --color-warn: #f3c46a;
+      --color-warn-soft: #43351a;
+      --color-danger: #ff9087;
+      --color-danger-ink: #3a0906;
+      --color-scrim: rgb(5 8 12 / 0.66);
+      --shadow-sheet: 0 8px 28px rgb(0 0 0 / 0.45);
+    }
+  }
+
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+    word-break: keep-all;
+    font-variant-numeric: tabular-nums;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+  }
+
+  button:not(:disabled),
+  [role="button"],
+  select,
+  summary {
+    cursor: pointer;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--color-accent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
