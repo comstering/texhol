@@ -44,9 +44,3 @@ next-env.d.ts
 # ide
 .vscode
 .idea
-
-# markdown docs
-# Only README.md and CONTEXT.md are intended to be committed.
-*.md
-!README.md
-!CONTEXT.md

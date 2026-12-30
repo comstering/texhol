@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  caretAfterDigits,
+  formatWon,
+  MAX_AMOUNT_DIGITS,
+  parseAmount,
+} from "./format.ts";
+
+test("빈 칸은 0이 아니라 null이다", () => {
+  assert.equal(parseAmount(""), null);
+  assert.equal(parseAmount("원"), null);
+});
+
+test("직접 적은 0은 0이다", () => {
+  assert.equal(parseAmount("0"), 0);
+});
+
+test("음수 기호와 구분자는 버린다", () => {
+  assert.equal(parseAmount("-50,000"), 50000);
+  assert.equal(parseAmount("50,000원"), 50000);
+});
+
+test("자릿수를 넘는 입력은 받지 않는다", () => {
+  assert.equal(parseAmount("1,500,000,000"), undefined);
+  assert.equal(parseAmount("9".repeat(20)), undefined);
+  assert.equal(parseAmount("9".repeat(MAX_AMOUNT_DIGITS)), 999_999_999);
+});
+
+test("원 단위 표시", () => {
+  assert.equal(formatWon(1234567), "1,234,567원");
+});
+
+test("커서는 같은 숫자 뒤에 남는다", () => {
+  assert.equal(caretAfterDigits("50,000", 0), 0);
+  assert.equal(caretAfterDigits("50,000", 2), 2);
+  assert.equal(caretAfterDigits("50,000", 3), 4);
+  assert.equal(caretAfterDigits("50,000", 9), 6);
+});

@@ -1,14 +1,13 @@
 # CONTEXT
 
-**마지막 업데이트**: 2026-12-30
+**마지막 업데이트**: 2026-12-31
 
 ## 현재 상태
 
-- 앱을 0에서 다시 시작했습니다. `src/app`에는 빈 페이지만 있습니다.
-- 남긴 것: 의존성(`package.json`, `yarn.lock`), Next·TypeScript·PostCSS·Tailwind·ESLint 설정, 환경 변수 파일, 에이전트 skill.
+- 앱을 0에서 다시 만드는 중입니다. 디자인 토큰과 공통 컴포넌트(`src/components/ui`)가 있고, 실제 화면은 아직 없습니다.
 - 이전 코드는 `texhol` 브랜치와 PR #2에 있습니다.
 
 ## 다음
 
-- 화면 구현은 PRD(`texhol-prd`)와 `DESIGN-SPEC.md`(`texhol-design`)가 나온 뒤에 시작합니다.
-- API 계약의 기준은 `texhol-server`의 GraphQL 스키마입니다.
+- 공개 화면 → 로그인 → 스태프 화면 순으로 만듭니다. 기준은 PRD(`texhol-prd`)와 `DESIGN-SPEC.md`(`texhol-design`)입니다.
+- API 계약의 기준은 `texhol-server`의 GraphQL 스키마입니다. 서버가 준비되기 전에는 mock으로 진행합니다.

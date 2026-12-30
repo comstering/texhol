@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+전국 홀덤펍 예약·게임 운영 관리(TEXHOL)의 웹 앱.
+
+## 기준 문서
+
+| 무엇 | 어디 |
+| --- | --- |
+| 요구사항·수용 기준(REQ, AC) | `texhol-prd` 레포의 `PRD.md` |
+| 화면·토큰·컴포넌트 규격(DAC) | `texhol-design` 레포의 `DESIGN-SPEC.md`. 시안(`prototype/`) 코드는 옮겨 쓰지 않는다 |
+| API 계약 | `texhol-server`의 `api/src/main/resources/schema/`(GraphQL) |
+
+문서끼리 다르면 작업을 멈추고 물어본다. 이전 앱의 화면과 코드는 참고하거나 되살리지 않는다.
+
+## 명령
+
+```bash
+yarn install
+yarn dev                         # http://localhost:3000
+yarn test                        # src/**/*.test.ts (node --test, Node 22.18 이상)
+yarn lint
+yarn build
+ENABLE_UI_GALLERY=1 yarn dev     # /dev/ui 에서 공통 컴포넌트 확인
+```
+
+## 스택
+
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4(`src/app/globals.css`의 `@theme`), Pretendard(자체 제공), `@phosphor-icons/react`, `class-variance-authority`. 패키지 관리는 Yarn.
+
+## 구조
+
+```text
+src/
+  app/            라우트
+  components/ui/  공통 컴포넌트
+  lib/            포맷, 도메인 타입
+```
+
+`@/*`는 `./src/*`다.
+
+## 규칙
+
+- 색·둥글기·글꼴은 `globals.css`의 토큰 이름으로만 쓴다. 컴포넌트에 hex를 쓰지 않는다.
+- 아이콘은 Phosphor 하나만 쓴다. 장식 아이콘은 `aria-hidden`, 아이콘만 있는 버튼은 `aria-label`.
+- 누르는 대상은 44×44px 이상. 360px 폭에서 가로 스크롤이 없어야 한다.
+- 라이트·다크는 시스템 설정을 따른다. 화면 안 전환 버튼은 두지 않는다.
+- 저장: 낙관적 갱신 없음. 저장 중에는 같은 동작·닫기·전환을 막고, 실패하면 입력을 남긴 채 오류를 보인다(DESIGN-SPEC 5장 "저장 규칙").
+- 알림(live region)은 미리 렌더해 두고 글자만 바꾼다.
+- 공개 화면은 서버 렌더링에 `h1` 하나. 스태프 화면은 `noindex`.
+- 닉네임·안내문은 사용자 입력이다. HTML로 넣지 않는다.
+
+## 작업 방식
+
+- `main`에 직접 커밋하지 않는다. 브랜치 → PR, 머지는 사용자가 한다.
+- PR 전에 코드 리뷰를 받고, PR 본문에는 Chrome에서 띄운 화면 캡처(PC 1280×800, 모바일 360×740)를 넣는다.
+- 공개 레포다. 비밀값과 개인 정보를 커밋하지 않는다.
