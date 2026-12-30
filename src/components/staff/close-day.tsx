@@ -137,7 +137,7 @@ export function CloseDay({
       {left ? (
         <div className="mt-10 grid gap-2">
           <p className="text-sm font-semibold">
-            {formatMonthDay(left.date)} 영업이 아직 마감되지 않았어요.
+            {formatMonthDay(left.date)} 영업을 아직 마감하지 않았다면 눌러 주세요.
           </p>
           <Button wide className="tab:w-auto tab:justify-self-start" onClick={() => openDialog(left)}>
             {formatMonthDay(left.date)} 영업 마감
