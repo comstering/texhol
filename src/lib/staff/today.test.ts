@@ -37,4 +37,7 @@ test("영업일이 넘어가면 남은 게임이 있던 날을 마감 대상으�
   assert.equal(leftBehind(seen, "2026-12-30", null), null);
   assert.equal(leftBehind({ ...seen, games: 0 }, "2026-12-31", null), null);
   assert.deepEqual(leftBehind({ date: "2026-12-31", games: 0, reservations: 0 }, "2026-12-31", seen), seen);
+  // 하루가 더 지나면 버린다.
+  assert.equal(leftBehind({ date: "2026-12-31", games: 0, reservations: 0 }, "2027-01-01", seen), null);
+  assert.equal(leftBehind(seen, "2027-01-01", null), null);
 });

@@ -52,11 +52,13 @@ export function CloseDay({
   const [seen, setSeen] = useState<CloseTarget>({ date, games, reservations });
   const [left, setLeft] = useState<CloseTarget | null>(null);
   // 읽은 값이 바뀌면 렌더 중에 맞춘다. 읽기 전(date가 빈 값)은 건너뛴다.
-  if (date && (seen.date !== date || seen.games !== games || seen.reservations !== reservations)) {
+  const read = `${date}|${games}|${reservations}`;
+  const [lastRead, setLastRead] = useState(read);
+  if (date && read !== lastRead) {
+    setLastRead(read);
     setLeft(leftBehind(seen, date, left));
     setSeen({ date, games, reservations });
   }
-  const current = left ?? { date, games, reservations };
 
   // 대화상자가 연 버튼에 초점을 돌려준 뒤에 실행된다(자식 effect가 먼저다).
   useEffect(() => {
@@ -72,9 +74,11 @@ export function CloseDay({
 
   function dismiss() {
     attempt.current += 1;
+    // 연 버튼이 사라졌으면 제목으로 초점을 옮긴다.
+    const buttonGone = target?.date === date ? games === 0 : left?.date !== target?.date;
     setTarget(null);
     setChecking(false);
-    if (current.games === 0) setFocusRequest((count) => count + 1);
+    if (buttonGone) setFocusRequest((count) => count + 1);
   }
 
   function finish(text: string) {
@@ -85,9 +89,8 @@ export function CloseDay({
     void reload();
   }
 
-  async function openDialog() {
+  async function openDialog(shown: CloseTarget) {
     const request = ++attempt.current;
-    const shown = current;
     setTarget(shown);
     setError("");
     setChecking(true);
@@ -107,6 +110,10 @@ export function CloseDay({
     try {
       await clientRequest(CLOSE, { input: { date: target.date } });
       if (!mounted.current) return toast.show({ text: "영업을 마감했어요" });
+      // 마감한 날은 곧바로 06:00이 지나도 다시 남기지 않는다.
+      setSeen((value) =>
+        value.date === target.date ? { ...value, games: 0, reservations: 0 } : value,
+      );
       setLeft((value) => (value?.date === target.date ? null : value));
       finish("영업을 마감했어요");
     } catch (cause) {
@@ -126,12 +133,22 @@ export function CloseDay({
 
   return (
     <>
-      {current.games > 0 ? (
-        // 주 행동과 떨어뜨린다.
-        <div className="mt-10">
-          <Button wide className="tab:w-auto" onClick={openDialog}>
-            {/* 지난 영업일이면 버튼에도 어느 날인지 적는다. */}
-            {left ? `${formatMonthDay(left.date)} 영업 마감` : "영업 마감"}
+      {/* 주 행동과 떨어뜨린다. */}
+      {left ? (
+        <div className="mt-10 grid gap-2">
+          <p className="text-sm font-semibold">
+            {formatMonthDay(left.date)} 영업이 아직 마감되지 않았어요.
+          </p>
+          <Button wide className="tab:w-auto tab:justify-self-start" onClick={() => openDialog(left)}>
+            {formatMonthDay(left.date)} 영업 마감
+          </Button>
+        </div>
+      ) : null}
+      {games > 0 ? (
+        <div className={left ? "mt-3" : "mt-10"}>
+          <Button wide className="tab:w-auto" onClick={() => openDialog({ date, games, reservations })}>
+            {/* 지난 영업일 버튼과 함께 있으면 어느 날인지 적는다. */}
+            {left ? `${formatMonthDay(date)} 영업 마감` : "영업 마감"}
           </Button>
         </div>
       ) : null}
