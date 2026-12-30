@@ -62,3 +62,27 @@ export const accounts = [
   { id: "1", loginId: "owner", name: "예시 점장", role: "OWNER", active: true, store: { id: "1", name: "예시 샤로수점" } },
   { id: "2", loginId: "staff", name: "예시 스태프", role: "STAFF", active: true, store: { id: "1", name: "예시 샤로수점" } },
 ];
+
+/** 스태프 화면의 예시 게임 종류. 메모리에서 바뀌며 공개 화면의 데이터와는 따로다. */
+export const gameTypes = [
+  { id: "1", name: "몬스터", startTime: "19:00", buyInAmount: 50000, active: true },
+  { id: "2", name: "데일리", startTime: "21:00", buyInAmount: 30000, active: true },
+  { id: "3", name: "주말 딥스택 스페셜 토너먼트", startTime: "14:00", buyInAmount: 100000, active: true },
+];
+
+const session = (id, gameId, round, startTime, status, waitingCount, entryCount, activeCount) => ({
+  id,
+  gameId,
+  round,
+  startTime,
+  status,
+  waitingCount,
+  entryCount,
+  activeCount,
+});
+
+export const todaySessions = () => [
+  session("101", "1", 2, "21:00", "RECRUITING", 4, 3, 3),
+  session("102", "3", 1, "22:30", "EARLY_CLOSE", 2, 12, 9),
+  session("100", "1", 1, "19:00", "CLOSED", 0, 8, 0),
+];

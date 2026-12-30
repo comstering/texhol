@@ -36,6 +36,7 @@ src/
   app/api/graphql 브라우저용 같은 출처 프록시(세션 쿠키)
   components/public/ 공개 화면 전용
   components/auth/ 로그인·로그아웃
+  components/staff/ 스태프 화면 전용
   lib/api/        GraphQL 호출(서버·브라우저)
   components/ui/  공통 컴포넌트
   lib/            포맷, 도메인 타입
@@ -54,6 +55,7 @@ src/
 - 공개 화면은 서버 렌더링에 `h1` 하나. 스태프 화면은 `noindex`.
 - 닉네임·안내문은 사용자 입력이다. HTML로 넣지 않는다.
 - 스태프 화면의 서버 조회는 `staffQuery`를 쓴다(로그인 확인과 원래 화면 복귀). 브라우저의 변경은 `clientRequest`를 쓴다.
+- 저장 실패 뒤에 다시 읽을 때는 `router.refresh()`를 바로 부르지 않고 `useSafeRefresh`를 쓴다(끊긴 채 읽으면 시트가 사라진다).
 
 ## 작업 방식
 

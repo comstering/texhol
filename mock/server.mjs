@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { buildSchema, graphql, GraphQLError } from "graphql";
-import { accounts, mockPassword, stores } from "./data.mjs";
+import { accounts, gameTypes, mockPassword, stores, todaySessions } from "./data.mjs";
 
 const port = Number(process.env.MOCK_PORT ?? 4000);
 /** 느린 서버를 흉내 낸다(로딩 표시 확인용). */
@@ -30,9 +30,54 @@ const sessionCookie = (value, maxAge) =>
   // 서버와 달리 Secure를 붙이지 않는다(http로 띄우는 개발용).
   `texhol_session=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax`;
 
+/** MOCK_EMPTY=1이면 오늘 연 게임이 없는 상태로 시작한다. */
+const sessionsToday = process.env.MOCK_EMPTY ? [] : todaySessions();
+const opened = new Map();
+
+const nextRound = (gameId) =>
+  Math.max(0, ...sessionsToday.filter((item) => item.gameId === gameId).map((item) => item.round)) + 1;
+const gameOf = (type) => ({ ...type, nextRound: () => nextRound(type.id) });
+const sessionOf = (item) => ({
+  ...item,
+  businessDate: businessDate(),
+  game: gameOf(gameTypes.find((type) => type.id === item.gameId)),
+});
+/** 시작 시간순(06:00 기준), 종료는 뒤 */
+const sortedSessions = () => {
+  const order = (item) => `${item.status === "CLOSED" ? 1 : 0}${item.startTime < "06:00" ? 1 : 0}${item.startTime}`;
+  return [...sessionsToday].sort((a, b) => order(a).localeCompare(order(b))).map(sessionOf);
+};
+const today = () => ({ date: businessDate(), gameSessions: sortedSessions });
+
 const rootValue = {
+  games: (_, context) => signedIn(context) && gameTypes.filter((type) => type.active).map(gameOf),
+  openGameSession: ({ input }, context) => {
+    signedIn(context);
+    const type = gameTypes.find((item) => item.id === input.gameId) ?? fail("NOT_FOUND");
+    let item = opened.get(input.clientRequestId);
+    if (!item) {
+      item = {
+        id: randomUUID(),
+        gameId: type.id,
+        round: nextRound(type.id),
+        startTime: input.startTime,
+        status: "RECRUITING",
+        waitingCount: 0,
+        entryCount: 0,
+        activeCount: 0,
+      };
+      sessionsToday.push(item);
+      opened.set(input.clientRequestId, item);
+    }
+    return { gameSession: sessionOf(item) };
+  },
+  closeBusinessDay: (_, context) => {
+    signedIn(context);
+    for (const item of sessionsToday) Object.assign(item, { status: "CLOSED", waitingCount: 0, activeCount: 0 });
+    return today();
+  },
   me: (_, context) => signedIn(context),
-  businessDay: (_, context) => signedIn(context) && { date: businessDate() },
+  businessDay: (_, context) => signedIn(context) && today(),
   login: ({ input }, context) => {
     const loginId = input.loginId.trim().toLowerCase();
     const record = failures.get(loginId) ?? { count: 0, until: 0 };
