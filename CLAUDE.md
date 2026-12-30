@@ -16,7 +16,8 @@
 
 ```bash
 yarn install
-yarn dev                         # http://localhost:3000
+yarn dev                         # http://localhost:3000 (GRAPHQL_URL의 서버를 쓴다)
+yarn mock && yarn dev:mock       # 서버 없이: 터미널 두 개에서 각각 실행
 yarn test                        # src/**/*.test.ts (node --test, Node 22.18 이상)
 yarn lint
 yarn build
@@ -32,11 +33,13 @@ Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4(`src/app/globals.
 ```text
 src/
   app/            라우트
+  components/public/ 공개 화면 전용
+  lib/api/        GraphQL 조회(서버)
   components/ui/  공통 컴포넌트
   lib/            포맷, 도메인 타입
 ```
 
-`@/*`는 `./src/*`다.
+`@/*`는 `./src/*`다. `mock/`은 개발용 GraphQL 서버다. 앱 코드에는 mock을 넣지 않는다(AC-158).
 
 ## 규칙
 
