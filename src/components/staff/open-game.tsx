@@ -13,12 +13,8 @@ import { loginHref } from "@/lib/auth";
 import type { Role } from "@/lib/domain";
 import { formatWon } from "@/lib/format";
 import { SAVE_FAILED } from "@/lib/messages";
-import type { OpenableGame } from "@/lib/staff/today";
+import type { OpenableGame, TodayData } from "@/lib/staff/today";
 import { useMounted } from "@/lib/use-mounted";
-
-const OPENED_ROUNDS = `
-  query OpenedRounds { businessDay { date } games { id nextRound } }
-`;
 
 const OPEN = `
   mutation OpenGameSession($input: OpenGameSessionInput!) {
@@ -28,14 +24,17 @@ const OPEN = `
 
 /** O-4 게임 열기. 줄의 버튼을 누르면 확인 없이 열린다. */
 export function OpenGame({
-  date,
+  today,
   role,
-  games,
+  reload,
 }: {
-  date: string;
+  /** 아직 읽지 못했으면 null */
+  today: TodayData | null;
   role: Role;
-  games: OpenableGame[];
+  reload: () => Promise<TodayData | null>;
 }) {
+  const date = today?.businessDay.date ?? "";
+  const games = today?.games ?? [];
   const router = useRouter();
   const toast = useToast();
   const mounted = useMounted();
@@ -71,36 +70,25 @@ export function OpenGame({
       if (cause instanceof ApiError && cause.code === "UNAUTHENTICATED") {
         return router.replace(loginHref("/staff"));
       }
-      // 저장됐는데 응답만 잃었을 수 있다. 그 부가 이미 있으면 다시 누르게 하지 않는다.
-      const opened = await isOpened(game);
+      // 저장됐는데 응답만 잃었을 수 있다. 다시 읽어 확인한다.
+      const latest = await reload();
       if (!mounted.current) return;
-      // refresh는 경로마다 한 번만 부른다(연달아 두 번 부르면 화면 반영이 늦어진다).
-      if (opened) return finish(`${game.name} ${game.nextRound}부가 열려 있어요`);
-      if (opened === false) router.refresh();
+      // 그 사이 06:00이 지났으면 새 영업일에 또 열지 않게 목록을 보게 한다.
+      if (latest && latest.businessDay.date !== date) {
+        return finish("영업일이 바뀌었어요. 목록을 확인해 주세요");
+      }
+      const round = latest?.games.find((item) => item.id === game.id)?.nextRound ?? 0;
+      if (round > game.nextRound) return finish(`${game.name} ${game.nextRound}부가 열려 있어요`);
       setError(SAVE_FAILED);
     } finally {
       if (mounted.current) setPendingId(null);
     }
   }
 
-  /** 열려던 부가 생겼는지 읽는다. 서버에 닿지 않으면 null. */
-  async function isOpened(game: OpenableGame) {
-    try {
-      const latest = await clientRequest<{
-        businessDay: { date: string };
-        games: Pick<OpenableGame, "id" | "nextRound">[];
-      }>(OPENED_ROUNDS);
-      const round = latest.games.find((item) => item.id === game.id)?.nextRound ?? 0;
-      return latest.businessDay.date === date && round > game.nextRound;
-    } catch {
-      return null;
-    }
-  }
-
   function finish(text: string) {
     toast.show({ text });
     setOpen(false);
-    router.refresh();
+    void reload();
   }
 
   function close() {
@@ -113,7 +101,7 @@ export function OpenGame({
 
   return (
     <>
-      <Button variant="primary" onClick={() => setOpen(true)}>
+      <Button variant="primary" disabled={!today} onClick={() => setOpen(true)}>
         <Plus weight="bold" aria-hidden />
         게임 열기
       </Button>

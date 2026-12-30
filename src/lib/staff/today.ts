@@ -19,6 +19,12 @@ export type OpenableGame = {
   nextRound: number;
 };
 
+/** S-02가 읽는 것 */
+export type TodayData = {
+  businessDay: { date: string; gameSessions: TodaySession[] };
+  games: OpenableGame[];
+};
+
 /** 영업 마감 확인에 보일 수: 종료가 아닌 게임과 그 대기 예약 */
 export function closeSummary(
   sessions: Pick<TodaySession, "status" | "waitingCount">[],

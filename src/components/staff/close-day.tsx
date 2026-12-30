@@ -9,17 +9,13 @@ import { clientRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
 import { SAVE_FAILED } from "@/lib/messages";
-import { closeSummary, type TodaySession } from "@/lib/staff/today";
+import { closeSummary, type TodayData } from "@/lib/staff/today";
 import { useMounted } from "@/lib/use-mounted";
 
 const CLOSE = `
   mutation CloseBusinessDay($input: CloseBusinessDayInput!) {
     closeBusinessDay(input: $input) { date }
   }
-`;
-
-const REMAINING = `
-  query RemainingGames { businessDay { date gameSessions { status waitingCount } } }
 `;
 
 type Target = { date: string; games: number; reservations: number };
@@ -32,9 +28,11 @@ export function CloseDay({
   games,
   reservations,
   focusId,
+  reload,
 }: Target & {
   /** 버튼이 사라질 때 초점을 받을 요소 */
   focusId: string;
+  reload: () => Promise<TodayData | null>;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -54,15 +52,9 @@ export function CloseDay({
 
   /** 남은 수를 읽는다. 그 영업일이 이미 지났거나 서버에 닿지 않으면 null. */
   async function readRemaining(day: string) {
-    try {
-      const { businessDay } = await clientRequest<{
-        businessDay: { date: string; gameSessions: TodaySession[] };
-      }>(REMAINING);
-      if (businessDay.date !== day) return null;
-      return closeSummary(businessDay.gameSessions);
-    } catch {
-      return null;
-    }
+    const latest = await reload();
+    if (latest?.businessDay.date !== day) return null;
+    return closeSummary(latest.businessDay.gameSessions);
   }
 
   function dismiss() {
@@ -77,7 +69,7 @@ export function CloseDay({
     toast.show({ text });
     setTarget(null);
     setFocusRequest((count) => count + 1);
-    router.refresh();
+    void reload();
   }
 
   async function openDialog() {
@@ -92,7 +84,6 @@ export function CloseDay({
     setChecking(false);
     if (!latest) return;
     if (latest.games === 0) return finish("이미 영업을 마감했어요");
-    router.refresh();
     setTarget({ date: shown.date, ...latest });
   }
 
@@ -113,7 +104,6 @@ export function CloseDay({
       const latest = await readRemaining(target.date);
       if (!mounted.current) return;
       if (latest?.games === 0) return finish("영업을 마감했어요");
-      if (latest) router.refresh();
       setError(SAVE_FAILED);
     } finally {
       if (mounted.current) setPending(false);
