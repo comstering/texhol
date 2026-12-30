@@ -50,8 +50,7 @@ export function useStaffData<T>({
         if (code === "UNAUTHENTICATED") {
           // 보던 화면(탭 포함)으로 돌아온다.
           router.replace(loginHref(`${window.location.pathname}${window.location.search}`));
-        }
-        else if (request === latestRequest.current) setFailure(code);
+        } else if (request === latestRequest.current) setFailure(code);
         return null;
       },
     );
