@@ -56,7 +56,7 @@ export function LoginScreen({ next }: { next: string }) {
     try {
       await clientRequest(LOGIN, { input: { loginId, password } });
       // 벗어났으면 끌고 오지 않고 결과만 알린다(DESIGN-SPEC "저장 규칙").
-      if (!mounted.current) return toast.show({ text: "로그인했어요." });
+      if (!mounted.current) return toast.show({ text: "로그인했어요" });
       // 이동이 끝날 때까지 저장 중으로 둔다.
       router.replace(next);
     } catch (error) {
