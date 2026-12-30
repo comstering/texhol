@@ -3,7 +3,15 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowClockwise, CardsThree, MagnifyingGlass } from "@phosphor-icons/react/ssr";
+import {
+  ArrowClockwise,
+  ArrowUUpLeft,
+  CardsThree,
+  MagnifyingGlass,
+  Plus,
+  UserPlus,
+} from "@phosphor-icons/react/ssr";
+import { LogoutButton } from "@/components/auth/logout-button";
 import { Button, buttonVariants, IconButton } from "@/components/ui/button";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
 import { inputClass } from "@/components/ui/field";
@@ -11,16 +19,19 @@ import { GameSwitcher } from "@/components/ui/game-switcher";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Stats } from "@/components/ui/stats";
 import { StatusPill } from "@/components/ui/status-pill";
-import { GAME_TABS, searchByNickname, type GameData, type GameTab } from "@/lib/staff/game";
-import { useStaffData } from "@/lib/staff/use-staff-data";
+import { TopBar } from "@/components/ui/top-bar";
+import { GAME_TABS, searchByNickname, type GameTab } from "@/lib/staff/game";
+import { useGameDesk } from "@/lib/staff/use-game-desk";
+import { AddGuests } from "./add-guests";
 import { EntryList, PaymentTable, WaitingList } from "./game-panels";
 import { OfflineNotice } from "./offline-notice";
+import { PayPanel } from "./pay-panel";
 
 const PAYMENT_FIELDS = "buyIn { count amount } rebuy { count amount } total { count amount }";
 const GAME = `
   query Game($id: ID!) {
     gameSession(id: $id) {
-      id round status game { name }
+      id round status game { name buyInAmount rebuyAmount rebuyLimit }
       waitingCount entryCount activeCount totalEntries
       reservations { id number nickname arrivalTime }
       entries { id nickname status buyIns { id type paymentMethod amount } }
@@ -39,12 +50,10 @@ const GAME = `
 const MISSING = new Set(["NOT_FOUND", "FORBIDDEN", "INVALID_INPUT"]);
 
 /** S-03 본문 */
-export function GameBoard({ id }: { id: string }) {
+export function GameBoard({ id, storeName }: { id: string; storeName: string }) {
   const variables = useMemo(() => ({ id }), [id]);
-  const { data, failure, loadedAt, retry } = useStaffData<GameData>({
-    query: GAME,
-    variables,
-  });
+  const desk = useGameDesk(GAME, variables);
+  const { data, failure, loadedAt, reload, retry, busy, panel } = desk;
   // 탭은 URL(?tab=)에서 읽는다. 뒤로 가기 뒤에도 주소와 같게 보인다.
   const tabParam = useSearchParams().get("tab");
   const tab = GAME_TABS.find((item) => item === tabParam) ?? "waiting";
@@ -56,15 +65,27 @@ export function GameBoard({ id }: { id: string }) {
     if (searchOpen) searchRef.current?.focus();
   }, [searchOpen]);
 
+  // 저장 중에는 벗어나지 못하게 뒤로 가기를 막는다.
+  const topBar = (
+    <TopBar
+      title={storeName}
+      back={{ href: "/staff", label: "오늘 운영으로", disabled: busy }}
+      action={<LogoutButton />}
+    />
+  );
+
   if (failure && MISSING.has(failure)) {
     return (
-      <main className="mx-auto w-full max-w-110 px-4 py-5">
-        <EmptyState icon={<CardsThree aria-hidden />} title="게임을 찾을 수 없어요">
-          <Link href="/staff" className={buttonVariants()}>
-            오늘 운영으로
-          </Link>
-        </EmptyState>
-      </main>
+      <>
+        {topBar}
+        <main className="mx-auto w-full max-w-110 px-4 py-5">
+          <EmptyState icon={<CardsThree aria-hidden />} title="게임을 찾을 수 없어요">
+            <Link href="/staff" className={buttonVariants()}>
+              오늘 운영으로
+            </Link>
+          </EmptyState>
+        </main>
+      </>
     );
   }
 
@@ -74,138 +95,254 @@ export function GameBoard({ id }: { id: string }) {
   const reservations = searchByNickname(session?.reservations ?? [], search);
   const entries = searchByNickname(session?.entries ?? [], search);
   // 휴대폰은 고른 탭만, 700px부터는 모두 보인다.
-  const panel = (name: GameTab) => (tab === name ? "" : "max-tab:hidden");
+  const tabClass = (name: GameTab) => (tab === name ? "" : "max-tab:hidden");
+
+  // 종료한 게임은 조회만 한다.
+  const editable = session !== undefined && session.status !== "CLOSED";
+
+  function payPanel(kind: "checkin" | "rebuy", id: string, name: string, rebuys = 0) {
+    if (!session || panel?.kind !== kind || panel.id !== id) return null;
+    const { game } = session;
+    const limit = game.rebuyLimit;
+    const overLimit =
+      kind === "rebuy" && limit !== null && (desk.limitHit || rebuys >= limit) ? limit : null;
+    return (
+      <PayPanel
+        key={`${kind}-${id}`}
+        kind={kind === "checkin" ? "바인" : "리바이"}
+        name={name}
+        defaultAmount={kind === "checkin" ? game.buyInAmount : game.rebuyAmount}
+        limit={overLimit}
+        saving={desk.saving}
+        failed={desk.failed}
+        onPay={desk.pay}
+        onClose={desk.closePanel}
+      />
+    );
+  }
+
+  const isOpen = (kind: "checkin" | "rebuy", id: string) => panel?.kind === kind && panel.id === id;
 
   return (
-    <main className="pb-[max(32px,env(safe-area-inset-bottom))]">
-      {data ? (
-        <GameSwitcher
-          games={data.businessDay.gameSessions.map((item) => ({
-            id: item.id,
-            name: item.game.name,
-            session: item.round,
-            status: item.status,
-          }))}
-          currentId={id}
-          // 지금 게임을 다시 누르면 보던 탭을 둔다.
-          hrefFor={(gameId) =>
-            gameId === id && tabParam ? `/staff/games/${gameId}?tab=${tab}` : `/staff/games/${gameId}`
-          }
-        />
-      ) : null}
-      <div className="mx-auto grid w-full max-w-310 grid-cols-1 gap-3 px-4 py-3">
-        <OfflineNotice since={data && failure ? loadedAt : null} />
-        {session ? (
-          <h2 className="sr-only">
-            {session.game.name} {session.round}부
-          </h2>
-        ) : null}
-        <div className="flex flex-wrap items-center gap-3">
-          {session ? <StatusPill status={session.status} /> : null}
-          <div className="order-last w-full tab:order-none tab:w-auto tab:flex-1">
-            <Stats
-              items={[
-                { label: "대기", value: session?.waitingCount ?? null },
-                { label: "인원", value: session?.entryCount ?? null },
-                { label: "참가 중", value: session?.activeCount ?? null },
-                { label: "총 엔트리", value: session?.totalEntries ?? null },
-              ]}
-            />
-          </div>
-          <IconButton
-            aria-label="닉네임 검색"
-            aria-expanded={searchOpen}
-            className="ml-auto desk:hidden"
-            onClick={() => {
-              setSearchOpen(!searchOpen);
-              setSearch("");
-            }}
-          >
-            <MagnifyingGlass weight="bold" aria-hidden />
-          </IconButton>
-          {/* PC는 늘 보이고, 좁으면 아이콘으로 연다. */}
-          <div className={`order-last w-full desk:order-none desk:block desk:w-60 ${searchOpen ? "" : "hidden"}`}>
-            <input
-              ref={searchRef}
-              type="search"
-              aria-label="닉네임 검색"
-              placeholder="닉네임 검색"
-              autoComplete="off"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                // 넓은 화면에서 입력한 뒤 좁혀도 검색칸이 남게 한다(걸러진 것이 보여야 한다).
-                setSearchOpen(true);
-              }}
-              className={inputClass}
-            />
-          </div>
-        </div>
-
-        {failedToLoad ? (
-          <ErrorState
-            action={
-              <Button onClick={retry}>
-                <ArrowClockwise weight="bold" aria-hidden />
-                다시 시도
-              </Button>
+    <>
+      {topBar}
+      <main className={editable ? "pb-28 tab:pb-8" : "pb-[max(32px,env(safe-area-inset-bottom))]"}>
+        {data ? (
+          <GameSwitcher
+            games={data.businessDay.gameSessions.map((item) => ({
+              id: item.id,
+              name: item.game.name,
+              session: item.round,
+              status: item.status,
+            }))}
+            currentId={id}
+            // 지금 게임을 다시 누르면 보던 탭을 둔다.
+            disabled={busy}
+            hrefFor={(gameId) =>
+              gameId === id && tabParam ? `/staff/games/${gameId}?tab=${tab}` : `/staff/games/${gameId}`
             }
           />
-        ) : (
-          <>
-            <SegmentedTabs
-              label="보기"
-              tabs={[
-                { id: "waiting", label: session ? `대기 ${session.waitingCount}` : "대기" },
-                { id: "entries", label: session ? `참가자 ${session.entryCount}` : "참가자" },
-                { id: "payments", label: "결제" },
-              ]}
-              value={tab}
-              onChange={(next) => window.history.replaceState(null, "", `?tab=${next}`)}
+        ) : null}
+        <div className="mx-auto grid w-full max-w-310 grid-cols-1 gap-3 px-4 py-3">
+          <OfflineNotice since={data && failure ? loadedAt : null} />
+          {session ? (
+            <h2 className="sr-only">
+              {session.game.name} {session.round}부
+            </h2>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {session ? <StatusPill status={session.status} /> : null}
+            <div className="order-last w-full tab:order-none tab:w-auto tab:flex-1">
+              <Stats
+                items={[
+                  { label: "대기", value: session?.waitingCount ?? null },
+                  { label: "인원", value: session?.entryCount ?? null },
+                  { label: "참가 중", value: session?.activeCount ?? null },
+                  { label: "총 엔트리", value: session?.totalEntries ?? null },
+                ]}
+              />
+            </div>
+            <IconButton
+              aria-label="닉네임 검색"
+              aria-expanded={searchOpen}
+              className="ml-auto desk:hidden"
+              onClick={() => {
+                setSearchOpen(!searchOpen);
+                setSearch("");
+              }}
+            >
+              <MagnifyingGlass weight="bold" aria-hidden />
+            </IconButton>
+            {/* PC는 늘 보이고, 좁으면 아이콘으로 연다. */}
+            <div className={`order-last w-full desk:order-none desk:block desk:w-60 ${searchOpen ? "" : "hidden"}`}>
+              <input
+                ref={searchRef}
+                type="search"
+                aria-label="닉네임 검색"
+                placeholder="닉네임 검색"
+                autoComplete="off"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  // 넓은 화면에서 입력한 뒤 좁혀도 검색칸이 남게 한다(걸러진 것이 보여야 한다).
+                  setSearchOpen(true);
+                }}
+                className={inputClass}
+              />
+            </div>
+            {failedToLoad || (session && !editable) ? null : (
+              // 휴대폰은 하단 고정, 700px부터 상태·지표 줄의 오른쪽
+              <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] tab:static tab:order-last tab:border-0 tab:bg-transparent tab:p-0">
+                <Button
+                  variant="primary"
+                  size="lg"
+                  wide
+                  className="tab:min-h-12 tab:w-auto"
+                  disabled={!session || busy}
+                  onClick={() => desk.setAdding(true)}
+                >
+                  <UserPlus weight="bold" aria-hidden />
+                  손님 추가
+                </Button>
+              </div>
+            )}
+          </div>
+          {session && editable ? (
+            <AddGuests
+              open={desk.adding}
+              session={session}
+              onClose={() => desk.setAdding(false)}
+              reload={reload}
             />
-            {!session ? (
-              <Skeleton />
-            ) : (
-              <div className="grid grid-cols-1 items-start gap-4 tab:grid-cols-[minmax(0,1fr)_320px] desk:grid-cols-[minmax(0,1fr)_380px]">
-                <section aria-labelledby="entries-title" className={panel("entries")}>
-                  <h3 id="entries-title" className="mb-2 font-bold max-tab:sr-only">
-                    참가자
-                  </h3>
-                  {entries.length > 0 ? (
-                    <EntryList entries={entries} />
-                  ) : (
-                    <EmptyState
-                      icon={<CardsThree aria-hidden />}
-                      title={searching ? "찾는 닉네임이 없어요" : "아직 참가자가 없어요"}
-                    />
-                  )}
-                </section>
-                <div className="grid grid-cols-1 gap-4">
-                  <section aria-labelledby="waiting-title" className={panel("waiting")}>
-                    <h3 id="waiting-title" className="mb-2 font-bold max-tab:sr-only">
-                      예약 대기
+          ) : null}
+
+          {failedToLoad ? (
+            <ErrorState
+              action={
+                <Button onClick={retry}>
+                  <ArrowClockwise weight="bold" aria-hidden />
+                  다시 시도
+                </Button>
+              }
+            />
+          ) : (
+            <>
+              <SegmentedTabs
+                label="보기"
+                tabs={[
+                  { id: "waiting", label: session ? `대기 ${session.waitingCount}` : "대기" },
+                  { id: "entries", label: session ? `참가자 ${session.entryCount}` : "참가자" },
+                  { id: "payments", label: "결제" },
+                ]}
+                value={tab}
+                disabled={busy}
+                onChange={(next) => window.history.replaceState(null, "", `?tab=${next}`)}
+              />
+              {!session ? (
+                <Skeleton />
+              ) : (
+                <div className="grid grid-cols-1 items-start gap-4 tab:grid-cols-[minmax(0,1fr)_320px] desk:grid-cols-[minmax(0,1fr)_380px]">
+                  <section aria-labelledby="entries-title" className={tabClass("entries")}>
+                    <h3 id="entries-title" tabIndex={-1} className="mb-2 font-bold max-tab:sr-only">
+                      참가자
                     </h3>
-                    {reservations.length > 0 ? (
-                      <WaitingList reservations={reservations} />
+                    {entries.length > 0 ? (
+                      <EntryList
+                        entries={entries}
+                        action={
+                          editable
+                            ? (entry) =>
+                                entry.status === "SIT_OUT" ? (
+                                  <Button
+                                    pending={desk.returning === entry.id}
+                                    disabled={busy}
+                                    onClick={() => desk.comeBack(entry)}
+                                    className="min-w-23"
+                                  >
+                                    <ArrowUUpLeft weight="bold" aria-hidden />
+                                    복귀
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    variant={isOpen("rebuy", entry.id) ? "primary" : "tonal"}
+                                    aria-expanded={isOpen("rebuy", entry.id)}
+                                    disabled={busy}
+                                    onClick={() => desk.openPanel({ kind: "rebuy", id: entry.id })}
+                                    className="min-w-23"
+                                  >
+                                    <Plus weight="bold" aria-hidden />
+                                    리바이
+                                  </Button>
+                                )
+                            : undefined
+                        }
+                        panel={(entry) =>
+                          payPanel("rebuy", entry.id, entry.nickname, entry.buyIns.length - 1)
+                        }
+                      />
                     ) : (
                       <EmptyState
                         icon={<CardsThree aria-hidden />}
-                        title={searching ? "찾는 닉네임이 없어요" : "대기 중인 예약이 없어요"}
+                        title={searching ? "찾는 닉네임이 없어요" : "아직 참가자가 없어요"}
+                        description={
+                          editable && !searching
+                            ? "예약 대기에서 참가 등록하거나 ‘손님 추가’로 바로 넣으세요."
+                            : undefined
+                        }
                       />
                     )}
                   </section>
-                  <section aria-labelledby="payments-title" className={panel("payments")}>
-                    <h3 id="payments-title" className="mb-2 font-bold max-tab:sr-only">
-                      이 게임 결제
-                    </h3>
-                    <PaymentTable payments={session.payments} />
-                  </section>
+                  <div className="grid grid-cols-1 gap-4">
+                    <section aria-labelledby="waiting-title" className={tabClass("waiting")}>
+                      <h3 id="waiting-title" tabIndex={-1} className="mb-2 font-bold max-tab:sr-only">
+                        예약 대기
+                      </h3>
+                      {reservations.length > 0 ? (
+                        <WaitingList
+                          reservations={reservations}
+                          action={
+                            editable
+                              ? (item) => (
+                                  <Button
+                                    variant={isOpen("checkin", item.id) ? "primary" : "outline"}
+                                    aria-expanded={isOpen("checkin", item.id)}
+                                    disabled={busy}
+                                    onClick={() => desk.openPanel({ kind: "checkin", id: item.id })}
+                                  >
+                                    참가 등록
+                                  </Button>
+                                )
+                              : undefined
+                          }
+                          panel={(item) => payPanel("checkin", item.id, item.nickname)}
+                        />
+                      ) : (
+                        <EmptyState
+                          icon={<CardsThree aria-hidden />}
+                          title={searching ? "찾는 닉네임이 없어요" : "대기 중인 예약이 없어요"}
+                          description={
+                            !editable || searching
+                              ? undefined
+                              : session.status === "RECRUITING"
+                                ? "‘손님 추가’에서 예약을 넣으면 여기에 쌓여요."
+                                : "예약을 받지 않는 상태예요."
+                          }
+                        />
+                      )}
+                    </section>
+                    <section aria-labelledby="payments-title" className={tabClass("payments")}>
+                      <h3 id="payments-title" className="mb-2 font-bold max-tab:sr-only">
+                        이 게임 결제
+                      </h3>
+                      <PaymentTable payments={session.payments} />
+                    </section>
+                  </div>
                 </div>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </main>
+              )}
+            </>
+          )}
+        </div>
+      </main>
+    </>
   );
 }

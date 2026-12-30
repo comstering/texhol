@@ -17,6 +17,76 @@ type Mutation {
 
   openGameSession(input: OpenGameSessionInput!): GameSessionPayload!
   closeBusinessDay(input: CloseBusinessDayInput!): BusinessDay!
+
+  addReservations(input: AddReservationsInput!): AddReservationsPayload!
+  checkInReservation(input: CheckInReservationInput!): EntryPayload!
+  addWalkInEntries(input: AddWalkInEntriesInput!): AddWalkInEntriesPayload!
+  addRebuy(input: AddRebuyInput!): EntryPayload!
+  setEntryOut(input: SetEntryOutInput!): EntryPayload!
+}
+
+input AddReservationsInput {
+  clientRequestId: ID!
+  gameSessionId: ID!
+  nicknames: [String!]!
+  arrivalTime: String
+}
+
+input CheckInReservationInput {
+  clientRequestId: ID!
+  reservationId: ID!
+  paymentMethod: PaymentMethod!
+  amount: Int!
+}
+
+input AddWalkInEntriesInput {
+  clientRequestId: ID!
+  gameSessionId: ID!
+  nicknames: [String!]!
+  paymentMethod: PaymentMethod!
+  amount: Int!
+}
+
+input AddRebuyInput {
+  clientRequestId: ID!
+  entryId: ID!
+  paymentMethod: PaymentMethod!
+  amount: Int!
+  allowOverLimit: Boolean = false
+}
+
+input SetEntryOutInput {
+  entryId: ID!
+  out: Boolean!
+}
+
+enum RejectReason {
+  BLANK
+  TOO_LONG
+  ALREADY_WAITING
+  ALREADY_ENTERED
+}
+
+type RejectedNickname {
+  nickname: String!
+  reason: RejectReason!
+}
+
+type AddReservationsPayload {
+  gameSession: GameSession!
+  added: [Reservation!]!
+  rejected: [RejectedNickname!]!
+}
+
+type AddWalkInEntriesPayload {
+  gameSession: GameSession!
+  added: [GameEntry!]!
+  rejected: [RejectedNickname!]!
+}
+
+type EntryPayload {
+  entry: GameEntry!
+  gameSession: GameSession!
 }
 
 input OpenGameSessionInput {

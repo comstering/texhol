@@ -15,10 +15,13 @@ const POLL_MS = 8_000;
 export function useStaffData<T>({
   query,
   variables,
+  onData,
 }: {
   query: string;
   /** 참조가 바뀌면 다시 읽는다. */
   variables?: Record<string, unknown>;
+  /** 새 값을 반영할 때 부른다. 화면에서 펼친 대상이 그대로인지 확인하는 데 쓴다. */
+  onData?: (next: T) => void;
 }) {
   const router = useRouter();
   const mounted = useMounted();
@@ -27,6 +30,10 @@ export function useStaffData<T>({
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
   const latestRequest = useRef(0);
   const inFlight = useRef(0);
+  const listener = useRef(onData);
+  useEffect(() => {
+    listener.current = onData;
+  });
 
   /** 다시 읽어 화면에 반영하고 돌려준다. 실패하면 null. */
   const reload = useCallback(() => {
@@ -40,6 +47,7 @@ export function useStaffData<T>({
           setData(next);
           setFailure(null);
           setLoadedAt(new Date());
+          listener.current?.(next);
         }
         return next;
       },

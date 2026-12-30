@@ -15,6 +15,7 @@ export function Sheet({
   onClose,
   busy = false,
   describedBy,
+  initialFocusRef,
   children,
 }: {
   open: boolean;
@@ -23,6 +24,8 @@ export function Sheet({
   busy?: boolean;
   /** 대화상자 설명으로 읽을 요소의 id */
   describedBy?: string;
+  /** 제목 대신 처음 초점을 받을 요소. 키보드·마우스 기기에서만 쓴다(터치는 키보드가 시트를 가린다). */
+  initialFocusRef?: React.RefObject<HTMLElement | null>;
   children: React.ReactNode;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -37,12 +40,13 @@ export function Sheet({
     if (open && !dialog.open) {
       openerRef.current = document.activeElement as HTMLElement | null;
       dialog.showModal();
-      titleRef.current?.focus();
+      const preferred = matchMedia("(pointer: fine)").matches ? initialFocusRef?.current : null;
+      (preferred ?? titleRef.current)?.focus();
     } else if (!open && dialog.open) {
       dialog.close();
       openerRef.current?.focus();
     }
-  }, [open]);
+  }, [open, initialFocusRef]);
 
   // 누른 버튼이 비활성화되면 초점이 대화상자 밖으로 빠져 keydown을 못 받는다.
   useEffect(() => {
