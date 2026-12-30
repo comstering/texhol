@@ -182,6 +182,10 @@ export function useGameDesk(query: string, variables: { id: string }) {
         closePanel();
         return toast.show({ text: CHANGED });
       }
+      // 영업일이 지난 게임은 화면이 "게임을 찾을 수 없어요"로 바뀌어 줄의 안내가 보이지 않는다.
+      if (code === "FORBIDDEN") {
+        toast.show({ text: `${describe(attempt)}을 저장하지 못했어요`, tone: "alert" });
+      }
       if (failure === "unknown") {
         const attempts = [...(unknown.current.get(key) ?? []), attempt];
         unknown.current.set(key, attempts);

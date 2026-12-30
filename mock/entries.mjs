@@ -1,7 +1,7 @@
 /** 예약·참가·리바이·아웃 mock. 규칙은 texhol-server docs/v2를 줄여 옮긴 것이다. */
 import { randomUUID } from "node:crypto";
 
-export function entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, fail }) {
+export function entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, fail, businessDate }) {
   const results = new Map();
   /** 같은 요청 키는 한 번만 저장한다. 내용이 다르면 REQUEST_ID_CONFLICT */
   const once = ({ clientRequestId, ...rest }, run) => {
@@ -14,6 +14,9 @@ export function entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, f
     results.set(clientRequestId, { payload, result });
     return result();
   };
+  /** 서버처럼 스태프는 지난 영업일의 게임을 고칠 수 없다. */
+  const mine = (account, session) =>
+    account.role === "STAFF" && session.date !== businessDate() ? fail("FORBIDDEN") : session;
   const sessionById = (id) => gameSessions.find((item) => item.id === id) ?? fail("NOT_FOUND");
   const open = (session) => (session.status === "CLOSED" ? fail("GAME_SESSION_CLOSED") : session);
   const findEntry = (id) => {
@@ -60,9 +63,9 @@ export function entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, f
 
   return {
     addReservations: ({ input }, context) => {
-      signedIn(context);
+      const account = signedIn(context);
       return once(input, () => {
-        const session = sessionById(input.gameSessionId);
+        const session = mine(account, sessionById(input.gameSessionId));
         if (session.status !== "RECRUITING") fail("GAME_NOT_RECRUITING");
         const { added, rejected } = addEach(
           input.nicknames,
@@ -84,12 +87,13 @@ export function entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, f
       });
     },
     checkInReservation: ({ input }, context) => {
-      signedIn(context);
+      const account = signedIn(context);
       return once(input, () => {
         const session = open(
           gameSessions.find((item) => item.reservations.some((r) => r.id === input.reservationId)) ??
             fail("RESERVATION_NOT_WAITING"),
         );
+        mine(account, session);
         const reservation = session.reservations.find((item) => item.id === input.reservationId);
         if (session.entries.some((item) => same(item.nickname, reservation.nickname))) fail("ALREADY_JOINED");
         const entry = newEntry(reservation.nickname, input.paymentMethod, input.amount, true);
@@ -99,9 +103,9 @@ export function entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, f
       });
     },
     addWalkInEntries: ({ input }, context) => {
-      signedIn(context);
+      const account = signedIn(context);
       return once(input, () => {
-        const session = open(sessionById(input.gameSessionId));
+        const session = open(mine(account, sessionById(input.gameSessionId)));
         checkAmount(input.amount);
         const { added, rejected } = addEach(
           input.nicknames,
@@ -118,10 +122,10 @@ export function entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, f
       });
     },
     addRebuy: ({ input }, context) => {
-      signedIn(context);
+      const account = signedIn(context);
       return once(input, () => {
         const { session, entry } = findEntry(input.entryId);
-        open(session);
+        open(mine(account, session));
         if (entry.status !== "ALIVE") fail("ENTRY_OUT");
         const limit = gameTypes.find((type) => type.id === session.gameId).rebuyLimit;
         if (limit !== null && entry.buyIns.length - 1 >= limit && !input.allowOverLimit) fail("REBUY_LIMIT_EXCEEDED");
@@ -130,9 +134,9 @@ export function entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, f
       });
     },
     setEntryOut: ({ input }, context) => {
-      signedIn(context);
+      const account = signedIn(context);
       const { session, entry } = findEntry(input.entryId);
-      open(session);
+      open(mine(account, session));
       entry.status = input.out ? "SIT_OUT" : "ALIVE";
       return entryPayload(session, entry)();
     },

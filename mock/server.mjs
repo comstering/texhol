@@ -73,7 +73,7 @@ const dayOf = (date) => ({ date, gameSessions: () => sortedSessions(date) });
 const today = () => dayOf(businessDate());
 
 const rootValue = {
-  ...entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, fail }),
+  ...entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, fail, businessDate }),
   games: (_, context) => signedIn(context) && gameTypes.filter((type) => type.active).map(gameOf),
   openGameSession: ({ input }, context) => {
     signedIn(context);

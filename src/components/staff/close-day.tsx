@@ -74,11 +74,12 @@ export function CloseDay({
 
   function dismiss() {
     attempt.current += 1;
-    // 연 버튼이 사라졌으면 제목으로 초점을 옮긴다.
-    const buttonGone = target?.date === date ? games === 0 : left?.date !== target?.date;
     setTarget(null);
     setChecking(false);
-    if (buttonGone) setFocusRequest((count) => count + 1);
+    // 연 버튼이 사라졌으면 대화상자가 초점을 돌려줄 곳이 없다. 제목으로 옮긴다.
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) document.getElementById(focusId)?.focus();
+    });
   }
 
   function finish(text: string) {

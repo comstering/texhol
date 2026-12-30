@@ -16,6 +16,7 @@ export function PayPanel({
   defaultAmount,
   limit,
   saving,
+  blocked,
   failed,
   onPay,
   onClose,
@@ -26,6 +27,8 @@ export function PayPanel({
   /** 넘기려는 리바이 한도. 넘지 않으면 null */
   limit: number | null;
   saving: boolean;
+  /** 다른 줄의 저장을 기다리는 중 */
+  blocked: boolean;
   failed: boolean;
   onPay: (method: PaymentMethod, amount: number, allowOverLimit: boolean) => void;
   onClose: () => void;
@@ -36,6 +39,7 @@ export function PayPanel({
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const warn = limit !== null && !override;
+  const locked = saving || blocked;
 
   // 어떤 수단에도 초점을 두지 않는다. Enter를 연달아 눌러 결제가 기록되면 안 된다.
   // 닫히면 연 버튼으로, 줄이 없어졌으면 목록 제목으로 초점을 돌려준다.
@@ -75,7 +79,7 @@ export function PayPanel({
         aria-label={`${name} ${kind === "바인" ? "참가" : "리바이"} 결제`}
         tabIndex={-1}
         onKeyDown={(event) => {
-          if (event.key === "Escape" && !saving && !event.nativeEvent.isComposing) onClose();
+          if (event.key === "Escape" && !locked && !event.nativeEvent.isComposing) onClose();
         }}
         className="grid w-full max-w-120 gap-2 focus:outline-none"
       >
@@ -86,7 +90,7 @@ export function PayPanel({
                 ref={inputRef}
                 value={amount}
                 max={MAX_PAYMENT}
-                disabled={saving}
+                disabled={locked}
                 onChange={(value) => {
                   setAmount(value);
                   setBlank(false);
@@ -94,7 +98,7 @@ export function PayPanel({
               />
             </Field>
           </div>
-          <IconButton aria-label="결제 창 닫기" disabled={saving} onClick={onClose} className="mt-6">
+          <IconButton aria-label="결제 창 닫기" disabled={locked} onClick={onClose} className="mt-6">
             <X weight="bold" aria-hidden />
           </IconButton>
         </div>
@@ -104,14 +108,14 @@ export function PayPanel({
               <Warning weight="bold" aria-hidden className="size-[18px] flex-none" />
               리바이 한도 {limit}회를 넘어요.
             </p>
-            <Button wide onClick={() => setOverride(true)}>
+            <Button wide disabled={locked} onClick={() => setOverride(true)}>
               한도를 넘겨서 기록하기
             </Button>
           </>
         ) : (
           <PayButtonRow>
             {PAYMENT_METHODS.map((method) => (
-              <PayButton key={method} method={method} disabled={saving} onClick={() => choose(method)} />
+              <PayButton key={method} method={method} disabled={locked} onClick={() => choose(method)} />
             ))}
           </PayButtonRow>
         )}

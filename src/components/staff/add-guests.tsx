@@ -144,6 +144,10 @@ function GuestForm({
       if (cause instanceof ApiError && cause.code === "UNAUTHENTICATED") {
         return router.replace(loginHref(`${window.location.pathname}${window.location.search}`));
       }
+      // 영업일이 지난 게임은 화면이 바뀌며 시트가 닫혀 안내가 보이지 않는다.
+      if (cause instanceof ApiError && cause.code === "FORBIDDEN") {
+        toast.show({ text: "손님을 추가하지 못했어요", tone: "alert" });
+      }
       setError(SAVE_FAILED);
     } finally {
       if (mounted.current) {

@@ -58,6 +58,12 @@ const buyIn = { id: "b", type: "INITIAL" as const, paymentMethod: "CASH" as cons
 const entry = { id: "e1", nickname: "라쿤", status: "ALIVE" as const, buyIns: [buyIn] };
 const waiting = { id: "r1", number: 1, nickname: "라쿤", arrivalTime: null };
 
+test("결제 창을 펼친 줄은 검색에 걸리지 않아도 남는다", () => {
+  const items = [{ id: "e1", nickname: "상어곰" }, { id: "e2", nickname: "감자" }];
+  assert.deepEqual(searchByNickname(items, "감자", "e1"), items);
+  assert.deepEqual(searchByNickname(items, "감자"), [items[1]]);
+});
+
 test("대상이 사라졌거나 아웃·종료면 결제할 수 없다", () => {
   const rebuy = { kind: "rebuy" as const, id: "e1" };
   assert.equal(canPay(rebuy, session({ entries: [entry] })), true);

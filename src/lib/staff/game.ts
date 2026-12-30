@@ -35,13 +35,22 @@ const lower = (value: string) => value.toLocaleLowerCase("ko-KR");
 /** 전각/반각도 같게 본다. 자모만 쓴 글자는 NFKC가 합쳐 버려 원문 비교를 함께 한다. */
 const fold = (value: string) => lower(value.normalize("NFKC"));
 
-/** 닉네임 일부로 찾는다(AC-128). 빈 검색어는 전부. */
-export function searchByNickname<T extends { nickname: string }>(items: T[], query: string): T[] {
+/**
+ * 닉네임 일부로 찾는다(AC-128). 빈 검색어는 전부.
+ * keepId는 결제 창을 펼친 줄이다. 걸러지면 고친 금액과 저장 실패 안내가 함께 사라지므로 남긴다.
+ */
+export function searchByNickname<T extends { nickname: string; id?: string }>(
+  items: T[],
+  query: string,
+  keepId?: string,
+): T[] {
   const needle = query.trim();
   if (!needle) return items;
   return items.filter(
-    ({ nickname }) =>
-      fold(nickname).includes(fold(needle)) || lower(nickname).includes(lower(needle)),
+    ({ nickname, id }) =>
+      (keepId !== undefined && id === keepId) ||
+      fold(nickname).includes(fold(needle)) ||
+      lower(nickname).includes(lower(needle)),
   );
 }
 

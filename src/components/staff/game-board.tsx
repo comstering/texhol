@@ -92,8 +92,9 @@ export function GameBoard({ id, storeName }: { id: string; storeName: string }) 
   const session = data?.gameSession;
   const failedToLoad = !data && failure !== null;
   const searching = search.trim() !== "";
-  const reservations = searchByNickname(session?.reservations ?? [], search);
-  const entries = searchByNickname(session?.entries ?? [], search);
+  const openId = (kind: "checkin" | "rebuy") => (panel?.kind === kind ? panel.id : undefined);
+  const reservations = searchByNickname(session?.reservations ?? [], search, openId("checkin"));
+  const entries = searchByNickname(session?.entries ?? [], search, openId("rebuy"));
   // 휴대폰은 고른 탭만, 700px부터는 모두 보인다.
   const tabClass = (name: GameTab) => (tab === name ? "" : "max-tab:hidden");
 
@@ -114,6 +115,7 @@ export function GameBoard({ id, storeName }: { id: string; storeName: string }) 
         defaultAmount={kind === "checkin" ? game.buyInAmount : game.rebuyAmount}
         limit={overLimit}
         saving={desk.saving}
+        blocked={desk.busy}
         failed={desk.failed}
         onPay={desk.pay}
         onClose={desk.closePanel}
