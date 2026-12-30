@@ -2,6 +2,7 @@
 # 계약의 기준은 서버 스키마다. 서버가 바뀌면 여기를 맞춘다.
 
 type Query {
+  businessReport(date: String!): BusinessDay!
   publicStores: [PublicStore!]!
   publicStore(id: ID!): PublicStore
 
@@ -177,6 +178,7 @@ type Store {
 type BusinessDay {
   date: String!
   gameSessions: [GameSession!]!
+  payments: PaymentSummary!
 }
 
 type Game {

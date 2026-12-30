@@ -71,3 +71,13 @@ export function formatTime(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "" : TIME.format(date);
 }
+
+/**
+ * 주소(?date=)나 날짜 칸의 값이 조회할 수 있는 날짜면 그대로, 아니면 null.
+ * 날짜 칸에 연도를 치는 중간값(0002년 등)과 없는 날짜를 거른다.
+ */
+export function parseDateParam(value: string | null | undefined): string | null {
+  if (!value || !/^20\d\d-\d\d-\d\d$/.test(value)) return null;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value) ? value : null;
+}

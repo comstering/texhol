@@ -7,6 +7,7 @@ import {
   parseAmount,
   formatTime,
   formatBusinessDate, formatMonthDay,
+  parseDateParam,
 } from "./format.ts";
 
 test("빈 칸은 0이 아니라 null이다", () => {
@@ -52,4 +53,15 @@ test("기록 시각은 서울 시각으로 보인다", () => {
   assert.equal(formatTime("2026-12-30T20:12:00Z"), "05:12");
   assert.equal(formatTime("2026-12-31T00:05:00+09:00"), "00:05");
   assert.equal(formatTime(""), "");
+});
+
+test("날짜 주소 값은 있는 날짜만 받는다", () => {
+  assert.equal(parseDateParam("2026-12-31"), "2026-12-31");
+  // 날짜 칸에 연도를 치는 중간값
+  assert.equal(parseDateParam("0002-12-31"), null);
+  assert.equal(parseDateParam("2026-02-30"), null);
+  assert.equal(parseDateParam("2026-13-01"), null);
+  assert.equal(parseDateParam("2026-1-1"), null);
+  assert.equal(parseDateParam(""), null);
+  assert.equal(parseDateParam(undefined), null);
 });

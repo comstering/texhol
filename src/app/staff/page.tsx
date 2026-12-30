@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { TodayBoard } from "@/components/staff/today-board";
+import { StaffNav } from "@/components/ui/staff-nav";
 import { TopBar } from "@/components/ui/top-bar";
 import { staffQuery } from "@/lib/api/server";
 import type { Role } from "@/lib/domain";
@@ -20,6 +21,7 @@ export default async function StaffPage() {
   return (
     <>
       <TopBar title={me.store.name} action={<LogoutButton />} />
+      <StaffNav role={me.role} />
       <TodayBoard role={me.role} />
     </>
   );

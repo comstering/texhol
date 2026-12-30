@@ -1,5 +1,5 @@
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clientRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
@@ -25,9 +25,14 @@ export function useStaffData<T>({
 }) {
   const router = useRouter();
   const mounted = useMounted();
-  const [data, setData] = useState<T | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-  const [loadedAt, setLoadedAt] = useState<Date | null>(null);
+  // 조회 대상이 바뀌면 앞 대상의 값과 오류를 보이지 않는다(S-04의 날짜).
+  const target = useMemo(() => ({ query, variables }), [query, variables]);
+  const [loaded, setLoaded] = useState<{ target: object; data: T; at: Date } | null>(null);
+  const [failed, setFailed] = useState<{ target: object; code: string } | null>(null);
+  const current = loaded?.target === target ? loaded : null;
+  const data = current?.data ?? null;
+  const failure = failed?.target === target ? failed.code : null;
+  const loadedAt = current?.at ?? null;
   const latestRequest = useRef(0);
   const inFlight = useRef(0);
   const listener = useRef(onData);
@@ -44,9 +49,8 @@ export function useStaffData<T>({
         inFlight.current -= 1;
         // 늦게 온 앞선 응답으로 덮지 않는다.
         if (request === latestRequest.current) {
-          setData(next);
-          setFailure(null);
-          setLoadedAt(new Date());
+          setLoaded({ target, data: next, at: new Date() });
+          setFailed(null);
           listener.current?.(next);
         }
         return next;
@@ -58,11 +62,11 @@ export function useStaffData<T>({
         if (code === "UNAUTHENTICATED") {
           // 보던 화면(탭 포함)으로 돌아온다.
           router.replace(loginHref(`${window.location.pathname}${window.location.search}`));
-        } else if (request === latestRequest.current) setFailure(code);
+        } else if (request === latestRequest.current) setFailed({ target, code });
         return null;
       },
     );
-  }, [query, variables, router, mounted]);
+  }, [target, query, variables, router, mounted]);
 
   useEffect(() => {
     void reload();
@@ -82,7 +86,7 @@ export function useStaffData<T>({
 
   /** 첫 조회가 실패했을 때의 "다시 시도" */
   const retry = useCallback(() => {
-    setFailure(null);
+    setFailed(null);
     void reload();
   }, [reload]);
 
