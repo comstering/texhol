@@ -14,6 +14,7 @@ type ToastContextValue = {
   toast: (ToastMessage & { key: number }) | null;
   show: (message: ToastMessage) => void;
   dismiss: () => void;
+  dismissAction: () => void;
   activeOutlet: string | null;
   register: (outlet: string) => () => void;
 };
@@ -27,8 +28,8 @@ function useToastContext() {
 }
 
 export function useToast() {
-  const { show, dismiss } = useToastContext();
-  return useMemo(() => ({ show, dismiss }), [show, dismiss]);
+  const { show, dismiss, dismissAction } = useToastContext();
+  return useMemo(() => ({ show, dismiss, dismissAction }), [show, dismiss, dismissAction]);
 }
 
 /** 화면에 알림은 하나만 둔다. */
@@ -42,6 +43,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setToast({ ...message, key: nextKey.current });
   }, []);
   const dismiss = useCallback(() => setToast(null), []);
+  // 동작이 달린 알림(정정)은 다른 저장을 시작하거나 화면을 벗어나면 거둔다.
+  const dismissAction = useCallback(() => setToast((current) => (current?.action ? null : current)), []);
   const register = useCallback((outlet: string) => {
     setOutlets((current) => [...current, outlet]);
     return () => setOutlets((current) => current.filter((item) => item !== outlet));
@@ -54,8 +57,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, [toast, dismiss]);
 
   const value = useMemo(
-    () => ({ toast, show, dismiss, register, activeOutlet: outlets.at(-1) ?? null }),
-    [toast, show, dismiss, register, outlets],
+    () => ({ toast, show, dismiss, dismissAction, register, activeOutlet: outlets.at(-1) ?? null }),
+    [toast, show, dismiss, dismissAction, register, outlets],
   );
 
   return (

@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  buyInLabels,
   canPay,
+  correctionOutcome,
   failureKind,
+  hasAny,
+  isCancelled,
+  isStale,
+  nicknameProblem,
   isRecorded,
   targetKey,
   parseNicknames,
@@ -54,8 +60,8 @@ const session = (over: Partial<GameSessionData>): GameSessionData => ({
   payments: {} as GameSessionData["payments"],
   ...over,
 });
-const buyIn = { id: "b", type: "INITIAL" as const, paymentMethod: "CASH" as const, amount: 50000 };
-const entry = { id: "e1", nickname: "라쿤", status: "ALIVE" as const, buyIns: [buyIn] };
+const buyIn = { id: "b", type: "INITIAL" as const, paymentMethod: "CASH" as const, amount: 50000, createdAt: "" };
+const entry = { id: "e1", nickname: "라쿤", status: "ALIVE" as const, fromReservation: false, buyIns: [buyIn] };
 const waiting = { id: "r1", number: 1, nickname: "라쿤", arrivalTime: null };
 
 test("결제 창을 펼친 줄은 검색에 걸리지 않아도 남는다", () => {
@@ -79,6 +85,7 @@ const rebuyBy = (id: string, paymentMethod: "CASH" | "CARD" | "POINTS", amount =
   type: "RE_BUY" as const,
   paymentMethod,
   amount,
+  createdAt: "",
 });
 const withBuyIns = (...buyIns: GameSessionData["entries"][number]["buyIns"]) =>
   session({ entries: [{ ...entry, buyIns: [...entry.buyIns, ...buyIns] }] });
@@ -113,4 +120,63 @@ test("요청 키는 대상마다 하나이고 거절된 결제는 저장 확인�
   assert.equal(failureKind("OFFLINE"), "rejected");
   assert.equal(failureKind("NETWORK"), "unknown");
   assert.equal(failureKind("INTERNAL_ERROR"), "unknown");
+});
+
+test("정정 실패는 결과를 모를 때만 다시 읽은 값을 본다", () => {
+  assert.equal(correctionOutcome("DUPLICATE_NICKNAME", false, false), "duplicate");
+  assert.equal(correctionOutcome("NOT_FOUND", false, true), "gone");
+  assert.equal(correctionOutcome("RESERVATION_NOT_WAITING", false, false), "gone");
+  assert.equal(correctionOutcome("FORBIDDEN", false, true), "failed");
+  assert.equal(correctionOutcome("NETWORK", true, true), "saved");
+  assert.equal(correctionOutcome("NETWORK", true, false), "failed");
+  assert.equal(correctionOutcome("NETWORK", true, null), "unknown");
+});
+
+test("저장 확인의 닉네임은 대소문자·전각을 가리지 않는다", () => {
+  assert.equal(hasAny(session({ reservations: [{ ...waiting, nickname: "AllIn" }] }), ["ａｌｌｉｎ"]), true);
+  assert.equal(hasAny(session({ entries: [entry] }), ["하늘"]), false);
+});
+
+test("결제 기록의 이름은 바인, 리바이 순번이다", () => {
+  const buyIn = (type: "INITIAL" | "RE_BUY") => ({ id: "b", type, paymentMethod: "CASH" as const, amount: 0, createdAt: "" });
+  assert.deepEqual(buyInLabels([buyIn("INITIAL"), buyIn("RE_BUY"), buyIn("RE_BUY")]), ["바인", "리바이 1", "리바이 2"]);
+});
+
+test("앞선 시도의 결과를 몰랐다면 '없다'는 거절은 저장된 것이다", () => {
+  assert.equal(correctionOutcome("NOT_FOUND", false, true, true), "saved");
+  assert.equal(correctionOutcome("NOT_FOUND", false, false, true), "gone");
+  assert.equal(correctionOutcome("NOT_FOUND", false, null, true), "gone");
+});
+
+test("수정 화면을 연 뒤 다른 기기가 바꾸면 낡은 값이다", () => {
+  const record = { kind: "record" as const, id: "b", paymentMethod: "CASH" as const, amount: 50000 };
+  const now = session({ entries: [entry] });
+  assert.equal(isStale(record, now), false);
+  assert.equal(isStale({ ...record, amount: 30000 }, now), true);
+  assert.equal(isStale(record, session({})), true);
+  assert.equal(isStale({ kind: "entry", id: "e1", nickname: "라쿤" }, now), false);
+  assert.equal(isStale({ kind: "entry", id: "e1", nickname: "너구리" }, now), true);
+  const reserved = session({ reservations: [{ ...waiting, arrivalTime: "22:00" }] });
+  const draft = { kind: "reservation" as const, id: waiting.id, nickname: waiting.nickname, arrivalTime: "22:00" };
+  assert.equal(isStale(draft, reserved), false);
+  assert.equal(isStale({ ...draft, arrivalTime: "20:30" }, reserved), true);
+});
+
+test("닉네임 길이는 글자로 센다", () => {
+  assert.equal(nicknameProblem("🦈".repeat(20)), "");
+  assert.equal(nicknameProblem("🦈".repeat(21)), "20자를 넘어요.");
+  assert.equal(nicknameProblem(""), "닉네임을 적어 주세요.");
+});
+
+test("대기에서 빠져도 참가했거나 게임이 끝났으면 취소가 아니다", () => {
+  assert.equal(isCancelled(session({}), waiting.id, "하늘"), true);
+  assert.equal(isCancelled(session({ reservations: [waiting] }), waiting.id, waiting.nickname), false);
+  assert.equal(isCancelled(session({ entries: [entry] }), waiting.id, "라쿤"), false);
+  assert.equal(isCancelled(session({ status: "CLOSED" }), waiting.id, "하늘"), false);
+});
+
+test("앞선 결과를 모르면 이번 거절로 실패를 단정하지 않는다", () => {
+  assert.equal(correctionOutcome("OFFLINE", false, null, true), "unknown");
+  assert.equal(correctionOutcome("OFFLINE", false, false, true), "unknown");
+  assert.equal(correctionOutcome("FORBIDDEN", false, true, true), "saved");
 });

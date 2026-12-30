@@ -15,7 +15,14 @@ import { ApiError, isUnknownResult } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
 import { PAYMENT_LABEL, PAYMENT_METHODS, type PaymentMethod } from "@/lib/domain";
 import { formatWon } from "@/lib/format";
-import { SAVE_FAILED, SAVE_UNKNOWN } from "@/lib/messages";
+import {
+  AMOUNT_BLANK,
+  AMOUNT_OVER,
+  ARRIVAL_PARTIAL,
+  RECORD_CHANGED,
+  SAVE_FAILED,
+  SAVE_UNKNOWN,
+} from "@/lib/messages";
 import {
   MAX_NICKNAMES,
   MAX_PAYMENT,
@@ -97,6 +104,10 @@ function GuestForm({
   const [error, setError] = useState("");
   const amountRef = useRef<HTMLInputElement>(null);
   const requestIds = useRef(new Map<string, string>());
+  /** 결과를 모른 채 끝난 요청 */
+  const unsureKeys = useRef(new Set<string>());
+  const [arrivalError, setArrivalError] = useState("");
+  const arrivalRef = useRef<HTMLInputElement>(null);
   const canReserve = session.status === "RECRUITING";
 
   /** 보낼 닉네임. 문제가 있으면 칸 아래에 알리고 null. */
@@ -107,7 +118,10 @@ function GuestForm({
         ? "닉네임을 한 명 이상 적어 주세요."
         : list.length > MAX_NICKNAMES
           ? `한 번에 ${MAX_NICKNAMES}명까지 적을 수 있어요.`
-          : "";
+          : // 이 길이를 넘으면 서버가 요청 전체를 거절해 이유를 알 수 없다. 20자 초과는 서버가 하나씩 알려 준다.
+            list.some((name) => name.length > 200)
+            ? "20자를 넘는 닉네임이 있어요."
+            : "";
     setNamesError(problem);
     if (!problem) return list;
     namesRef.current?.focus();
@@ -123,6 +137,7 @@ function GuestForm({
     const key = JSON.stringify([field, input]);
     const clientRequestId = requestIds.current.get(key) ?? crypto.randomUUID();
     requestIds.current.set(key, clientRequestId);
+    toast.dismissAction();
     setBusy(true);
     setError("");
     try {
@@ -130,7 +145,18 @@ function GuestForm({
         input: { ...input, clientRequestId },
       });
       const { added, rejected } = data[field];
+      // 같은 키의 성공은 앞 요청의 결과일 수 있다. 그 손님이 그사이 지워졌는지 확인한다.
+      if (unsureKeys.current.has(key) && added.length > 0 && mounted.current) {
+        const latest = await reload();
+        if (!latest) return setError(SAVE_UNKNOWN);
+        if (!hasAny(latest.gameSession, input.nicknames)) {
+          requestIds.current.delete(key);
+          unsureKeys.current.delete(key);
+          return setError(RECORD_CHANGED);
+        }
+      }
       requestIds.current.delete(key);
+      unsureKeys.current.delete(key);
       if (rejected.length === 0) {
         toast.show({ text: successText(added.length) });
         if (mounted.current) onDone();
@@ -143,6 +169,7 @@ function GuestForm({
       }
     } catch (cause) {
       const unsure = isUnknownResult(cause);
+      if (unsure) unsureKeys.current.add(key);
       const failureText = unsure ? SAVE_UNKNOWN : SAVE_FAILED;
       if (!mounted.current) return toast.show({ text: failureText, tone: "alert" });
       if (cause instanceof ApiError && cause.code === "UNAUTHENTICATED") {
@@ -168,6 +195,10 @@ function GuestForm({
   function reserve(event: React.FormEvent) {
     event.preventDefault();
     if (!canReserve || busy) return;
+    if (arrivalRef.current?.validity.badInput) {
+      setArrivalError(ARRIVAL_PARTIAL);
+      return arrivalRef.current.focus();
+    }
     const nicknames = readNames();
     if (!nicknames) return;
     void send(
@@ -179,8 +210,8 @@ function GuestForm({
   }
 
   function walkIn(paymentMethod: PaymentMethod) {
-    if (amount === null) {
-      setAmountError("금액을 적어 주세요.");
+    if (amount === null || amount > MAX_PAYMENT) {
+      setAmountError(amount === null ? AMOUNT_BLANK : AMOUNT_OVER);
       return amountRef.current?.focus();
     }
     const nicknames = readNames();
@@ -212,11 +243,13 @@ function GuestForm({
       </Field>
       {canReserve ? (
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-          <Field label="도착 시간" hint="비우면 현장 도착">
+          <Field label="도착 시간" hint="비우면 현장 도착" error={arrivalError}>
             <TextInput
+              ref={arrivalRef}
               type="time"
               value={arrival}
               disabled={busy}
+              onInput={() => setArrivalError("")}
               onChange={(event) => setArrival(event.target.value)}
             />
           </Field>
@@ -236,7 +269,6 @@ function GuestForm({
           <MoneyInput
             ref={amountRef}
             value={amount}
-            max={MAX_PAYMENT}
             disabled={busy}
             // 금액 칸의 Enter가 '예약 추가'를 실행하지 않게 한다.
             onKeyDown={(event) => {
