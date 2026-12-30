@@ -15,7 +15,14 @@ import { ApiError, isUnknownResult } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
 import { PAYMENT_LABEL, PAYMENT_METHODS, type PaymentMethod } from "@/lib/domain";
 import { formatWon } from "@/lib/format";
-import { AMOUNT_BLANK, AMOUNT_OVER, SAVE_FAILED, SAVE_UNKNOWN } from "@/lib/messages";
+import {
+  AMOUNT_BLANK,
+  AMOUNT_OVER,
+  ARRIVAL_PARTIAL,
+  RECORD_CHANGED,
+  SAVE_FAILED,
+  SAVE_UNKNOWN,
+} from "@/lib/messages";
 import {
   MAX_NICKNAMES,
   MAX_PAYMENT,
@@ -97,6 +104,10 @@ function GuestForm({
   const [error, setError] = useState("");
   const amountRef = useRef<HTMLInputElement>(null);
   const requestIds = useRef(new Map<string, string>());
+  /** 결과를 모른 채 끝난 요청 */
+  const unsureKeys = useRef(new Set<string>());
+  const [arrivalError, setArrivalError] = useState("");
+  const arrivalRef = useRef<HTMLInputElement>(null);
   const canReserve = session.status === "RECRUITING";
 
   /** 보낼 닉네임. 문제가 있으면 칸 아래에 알리고 null. */
@@ -134,7 +145,18 @@ function GuestForm({
         input: { ...input, clientRequestId },
       });
       const { added, rejected } = data[field];
+      // 같은 키의 성공은 앞 요청의 결과일 수 있다. 그 손님이 그사이 지워졌는지 확인한다.
+      if (unsureKeys.current.has(key) && added.length > 0 && mounted.current) {
+        const latest = await reload();
+        if (!latest) return setError(SAVE_UNKNOWN);
+        if (!hasAny(latest.gameSession, input.nicknames)) {
+          requestIds.current.delete(key);
+          unsureKeys.current.delete(key);
+          return setError(RECORD_CHANGED);
+        }
+      }
       requestIds.current.delete(key);
+      unsureKeys.current.delete(key);
       if (rejected.length === 0) {
         toast.show({ text: successText(added.length) });
         if (mounted.current) onDone();
@@ -147,6 +169,7 @@ function GuestForm({
       }
     } catch (cause) {
       const unsure = isUnknownResult(cause);
+      if (unsure) unsureKeys.current.add(key);
       const failureText = unsure ? SAVE_UNKNOWN : SAVE_FAILED;
       if (!mounted.current) return toast.show({ text: failureText, tone: "alert" });
       if (cause instanceof ApiError && cause.code === "UNAUTHENTICATED") {
@@ -172,6 +195,10 @@ function GuestForm({
   function reserve(event: React.FormEvent) {
     event.preventDefault();
     if (!canReserve || busy) return;
+    if (arrivalRef.current?.validity.badInput) {
+      setArrivalError(ARRIVAL_PARTIAL);
+      return arrivalRef.current.focus();
+    }
     const nicknames = readNames();
     if (!nicknames) return;
     void send(
@@ -216,11 +243,13 @@ function GuestForm({
       </Field>
       {canReserve ? (
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
-          <Field label="도착 시간" hint="비우면 현장 도착">
+          <Field label="도착 시간" hint="비우면 현장 도착" error={arrivalError}>
             <TextInput
+              ref={arrivalRef}
               type="time"
               value={arrival}
               disabled={busy}
+              onInput={() => setArrivalError("")}
               onChange={(event) => setArrival(event.target.value)}
             />
           </Field>

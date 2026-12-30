@@ -75,7 +75,7 @@ export function useCorrection({
     } catch (cause) {
       const unsure = isUnknownResult(cause);
       const leftScreen = () =>
-        toast.show({ text: unsure ? SAVE_UNKNOWN : SAVE_FAILED, tone: "alert" });
+        toast.show({ text: unsure || afterUnknown ? SAVE_UNKNOWN : SAVE_FAILED, tone: "alert" });
       if (!mounted.current) return leftScreen();
       const code = cause instanceof ApiError ? cause.code : "NETWORK";
       if (code === "UNAUTHENTICATED") {

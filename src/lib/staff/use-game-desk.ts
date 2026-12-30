@@ -6,7 +6,7 @@ import { ApiError, isUnknownResult } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
 import { PAYMENT_LABEL, type PaymentMethod } from "@/lib/domain";
 import { formatWon } from "@/lib/format";
-import { CHANGED, SAVE_FAILED, SAVE_UNKNOWN } from "@/lib/messages";
+import { CHANGED, RECORD_CHANGED, SAVE_FAILED, SAVE_UNKNOWN } from "@/lib/messages";
 import { useMounted } from "@/lib/use-mounted";
 import {
   canPay,
@@ -118,6 +118,8 @@ export function useGameDesk(query: string, variables: { id: string }) {
         open = null;
       }
     }
+    // 종료한 게임은 고칠 수 없다.
+    if (gameSession.status === "CLOSED") toast.dismissAction();
     if (saving || correcting) return;
     const pending = pendingRef.current;
     if (sheet && pending?.applied(gameSession)) {
@@ -207,7 +209,7 @@ export function useGameDesk(query: string, variables: { id: string }) {
     // 새 값을 읽은 뒤에 닫는다. 표시가 찍힌 줄(또는 빠진 줄)에서 초점이 이어진다.
     const settle = async (text: string, entryId?: string) => {
       forget(key);
-      toast.show(withCorrect(text, entryId));
+      toast.show(mounted.current ? withCorrect(text, entryId) : { text });
       if (!mounted.current) return;
       await reload();
       if (mounted.current) closePanel();
@@ -230,6 +232,21 @@ export function useGameDesk(query: string, variables: { id: string }) {
             ? { clientRequestId, reservationId: id, paymentMethod: method, amount }
             : { clientRequestId, entryId: id, paymentMethod: method, amount, allowOverLimit },
       });
+      // 결과를 모른 시도가 있던 키의 성공은 앞 요청의 결과를 돌려준 것일 수 있다.
+      // 그 기록이 그사이 지워졌거나 바뀌었는지 확인한다.
+      const before = unknown.current.get(key);
+      if (before) {
+        const latest = mounted.current ? await reload() : null;
+        if (!latest) {
+          if (!mounted.current) return toast.show({ text: SAVE_UNKNOWN, tone: "alert" });
+          return setError(SAVE_UNKNOWN);
+        }
+        if (![...before, attempt].some((item) => isRecorded(item, latest.gameSession))) {
+          forget(key);
+          closePanel();
+          return toast.show({ text: RECORD_CHANGED, tone: "alert" });
+        }
+      }
       await settle(describe(attempt), data.checkInReservation?.entry.id ?? id);
     } catch (cause) {
       // 화면을 벗어났으면 결과만 알린다.
@@ -317,6 +334,11 @@ export function useGameDesk(query: string, variables: { id: string }) {
     returning,
     adding,
     setAdding,
+    openAdding: () => {
+      // 떠 있는 "정정"을 누르면 시트가 겹친다.
+      dismissAction();
+      setAdding(true);
+    },
     sheet,
     openSheet,
     closeSheet: () => showSheet(null),

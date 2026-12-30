@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Field, TextInput } from "@/components/ui/field";
 import { nicknameProblem } from "@/lib/staff/game";
 
-/** 닉네임 고치기. 함께 고치는 칸은 children으로 넣고 FormData로 읽는다. */
+/** 닉네임 고치기. 함께 고치는 칸은 children으로 넣고 form에서 읽는다. */
 export function NicknameForm({
   current,
   saving,
@@ -19,7 +19,7 @@ export function NicknameForm({
   /** 서버가 겹친다고 알렸다. 고치기 시작하면 지운다. */
   duplicate: boolean;
   error: string;
-  onSubmit: (nickname: string, data: FormData) => void;
+  onSubmit: (nickname: string, form: HTMLFormElement) => void;
   children?: React.ReactNode;
 }) {
   const [name, setName] = useState(current);
@@ -40,7 +40,7 @@ export function NicknameForm({
     setProblem(next);
     setEdited(false);
     if (next) return inputRef.current?.focus();
-    onSubmit(nickname, new FormData(event.currentTarget));
+    onSubmit(nickname, event.currentTarget);
   }
 
   return (

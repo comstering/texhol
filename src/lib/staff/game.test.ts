@@ -6,6 +6,7 @@ import {
   correctionOutcome,
   failureKind,
   hasAny,
+  isCancelled,
   isStale,
   nicknameProblem,
   isRecorded,
@@ -165,4 +166,17 @@ test("닉네임 길이는 글자로 센다", () => {
   assert.equal(nicknameProblem("🦈".repeat(20)), "");
   assert.equal(nicknameProblem("🦈".repeat(21)), "20자를 넘어요.");
   assert.equal(nicknameProblem(""), "닉네임을 적어 주세요.");
+});
+
+test("대기에서 빠져도 참가했거나 게임이 끝났으면 취소가 아니다", () => {
+  assert.equal(isCancelled(session({}), waiting.id, "하늘"), true);
+  assert.equal(isCancelled(session({ reservations: [waiting] }), waiting.id, waiting.nickname), false);
+  assert.equal(isCancelled(session({ entries: [entry] }), waiting.id, "라쿤"), false);
+  assert.equal(isCancelled(session({ status: "CLOSED" }), waiting.id, "하늘"), false);
+});
+
+test("앞선 결과를 모르면 이번 거절로 실패를 단정하지 않는다", () => {
+  assert.equal(correctionOutcome("OFFLINE", false, null, true), "unknown");
+  assert.equal(correctionOutcome("OFFLINE", false, false, true), "unknown");
+  assert.equal(correctionOutcome("FORBIDDEN", false, true, true), "saved");
 });

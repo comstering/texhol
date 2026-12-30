@@ -92,6 +92,11 @@ export function EntrySheet({
     clear();
   }
 
+  // 삭제를 묻던 기록을 다른 기기가 지웠으면 거둔다. 남으면 뒤의 저장 중·오류 표시를 가린다.
+  if (confirm?.kind === "delete" && !saving && entry && !entry.buyIns.some((item) => item.id === confirm.buyInId)) {
+    setConfirm(null);
+  }
+
   const labels = entry ? buyInLabels(entry.buyIns) : [];
   const editing = view.name === "edit" ? entry?.buyIns.find((item) => item.id === view.buyInId) : undefined;
   const editingLabel = editing && entry ? labels[entry.buyIns.indexOf(editing)] : "";

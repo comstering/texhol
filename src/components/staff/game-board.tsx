@@ -243,7 +243,7 @@ export function GameBoard({
                   wide
                   className="tab:min-h-12 tab:w-auto"
                   disabled={!session || busy}
-                  onClick={() => desk.setAdding(true)}
+                  onClick={desk.openAdding}
                 >
                   <UserPlus weight="bold" aria-hidden />
                   손님 추가

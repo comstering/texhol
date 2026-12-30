@@ -6,8 +6,9 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, TextInput } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import { isStale, type Draft, type Reservation } from "@/lib/staff/game";
+import { isCancelled, isStale, type Draft, type Reservation } from "@/lib/staff/game";
 import { useCorrection, type CorrectionProps } from "@/lib/staff/use-correction";
+import { ARRIVAL_PARTIAL } from "@/lib/messages";
 import { useFallbackFocus } from "@/lib/use-fallback-focus";
 import { reservationNameId } from "./game-panels";
 import { NicknameForm } from "./nickname-form";
@@ -39,6 +40,7 @@ export function ReservationSheet({
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [arrivalError, setArrivalError] = useState("");
   const { run, saving, error, duplicate, clear } = useCorrection({ ...props, onGone: close });
   useFallbackFocus(reservation?.id, focusCandidates);
   // 다른 예약을 열면 처음 화면부터 보인다.
@@ -82,7 +84,8 @@ export function ReservationSheet({
     void run({
       mutation: CANCEL,
       input: { reservationId: id },
-      applied: (session) => !find(session.reservations, id),
+      applied: (session) => isCancelled(session, id, nickname),
+      untouched: (session) => find(session.reservations, id) !== undefined,
       done: () => {
         toast.show({ text: `${nickname} 예약을 취소했어요` });
         close();
@@ -104,16 +107,23 @@ export function ReservationSheet({
             saving={saving}
             duplicate={duplicate}
             error={error}
-            onSubmit={(nickname, data) =>
-              update(reservation, nickname, String(data.get("arrival") ?? "") || null)
-            }
+            onSubmit={(nickname, form) => {
+              const arrival = form.elements.namedItem("arrival") as HTMLInputElement;
+              // 일부만 적은 시간은 값이 비어, 그대로 보내면 현장 도착이 된다.
+              if (arrival.validity.badInput) {
+                setArrivalError(ARRIVAL_PARTIAL);
+                return arrival.focus();
+              }
+              update(reservation, nickname, arrival.value || null);
+            }}
           >
-            <Field label="도착 시간" hint="비우면 현장 도착">
+            <Field label="도착 시간" hint="비우면 현장 도착" error={arrivalError}>
               <TextInput
                 type="time"
                 name="arrival"
                 defaultValue={reservation.arrivalTime ?? ""}
                 readOnly={saving}
+                onInput={() => setArrivalError("")}
               />
             </Field>
           </NicknameForm>
@@ -128,6 +138,7 @@ export function ReservationSheet({
                 wide
                 onClick={() => {
                   clear();
+                  setArrivalError("");
                   setEditing(true);
                   onDraft({
                     kind: "reservation",

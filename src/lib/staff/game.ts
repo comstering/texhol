@@ -189,6 +189,15 @@ export function isStale(draft: Draft, session: GameSessionData): boolean {
   return now?.nickname !== draft.nickname || (now.arrivalTime ?? null) !== draft.arrivalTime;
 }
 
+/** 대기에서 빠진 것만으로는 취소가 아니다. 그사이 참가 등록됐거나 게임이 종료됐을 수 있다. */
+export function isCancelled(session: GameSessionData, reservationId: string, nickname: string): boolean {
+  return (
+    session.status !== "CLOSED" &&
+    !session.reservations.some((item) => item.id === reservationId) &&
+    !session.entries.some((item) => fold(item.nickname) === fold(nickname))
+  );
+}
+
 /** 서버처럼 글자(코드 포인트)로 센다. 이모지 하나는 1자다. */
 export function nicknameProblem(nickname: string): string {
   if (!nickname) return "닉네임을 적어 주세요.";
@@ -198,7 +207,8 @@ export function nicknameProblem(nickname: string): string {
 /**
  * 정정 저장이 실패했을 때의 갈래. applied는 다시 읽은 값에 바꾼 내용이 있는지(못 읽었으면 null).
  * gone은 그사이 대상이 사라졌거나 게임이 끝난 것이다.
- * 같은 요청을 앞서 보내 결과를 몰랐다면(afterUnknown), "없다"는 거절은 앞 요청이 저장한 것일 수 있다.
+ * 같은 요청을 앞서 보내 결과를 몰랐다면(afterUnknown), "없다"는 거절은 앞 요청이 저장한 것일 수 있고
+ * 다른 거절도 "저장하지 못했어요"라고 단정할 수 없다.
  */
 export function correctionOutcome(
   code: string,
@@ -208,7 +218,10 @@ export function correctionOutcome(
 ) {
   if (code === "DUPLICATE_NICKNAME") return "duplicate";
   if (GONE.has(code)) return afterUnknown && applied ? "saved" : "gone";
-  if (!unsure) return "failed";
+  if (!unsure) {
+    if (!afterUnknown) return "failed";
+    return applied ? "saved" : "unknown";
+  }
   if (applied === null) return "unknown";
   return applied ? "saved" : "failed";
 }
