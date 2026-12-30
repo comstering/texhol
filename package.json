@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
+    "dev:mock": "GRAPHQL_URL=http://127.0.0.1:4000/graphql next dev --turbopack",
+    "mock": "node mock/server.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",

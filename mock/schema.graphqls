@@ -1,0 +1,36 @@
+# 개발용 mock의 스키마. texhol-server의 v2 초안(085abfd)에서 지금 화면이 쓰는 공개 부분만 옮겼다.
+# 계약의 기준은 서버 스키마다. 서버가 바뀌면 여기를 맞춘다.
+# 초안과 다른 점: imageUrl을 비울 수 있다(서버에 요청 중).
+
+type Query {
+  publicStores: [PublicStore!]!
+  publicStore(id: ID!): PublicStore
+}
+
+type PublicStore {
+  id: ID!
+  name: String!
+  location: String!
+  address: String
+  imageUrl: String
+  reservationNotice: String
+  reservationUrl: String
+  openGameCount: Int!
+  todayGames: [PublicGameSession!]!
+}
+
+type PublicGameSession {
+  id: ID!
+  name: String!
+  round: Int!
+  startTime: String!
+  status: GameSessionStatus!
+  waitingCount: Int!
+  minPlayers: Int
+}
+
+enum GameSessionStatus {
+  RECRUITING
+  EARLY_CLOSE
+  CLOSED
+}
