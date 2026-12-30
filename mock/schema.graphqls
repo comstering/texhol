@@ -8,6 +8,7 @@ type Query {
   me: Account!
   businessDay: BusinessDay!
   games: [Game!]!
+  gameSession(id: ID!): GameSession!
 }
 
 type Mutation {
@@ -71,6 +72,8 @@ type Game {
   name: String!
   startTime: String!
   buyInAmount: Int!
+  rebuyAmount: Int!
+  rebuyLimit: Int
   active: Boolean!
   nextRound: Int!
 }
@@ -85,6 +88,71 @@ type GameSession {
   waitingCount: Int!
   entryCount: Int!
   activeCount: Int!
+  totalEntries: Int!
+  reservations: [Reservation!]!
+  entries: [GameEntry!]!
+  payments: PaymentSummary!
+}
+
+scalar Long
+
+type Reservation {
+  id: ID!
+  number: Int!
+  nickname: String!
+  arrivalTime: String
+}
+
+type GameEntry {
+  id: ID!
+  nickname: String!
+  status: GameEntryStatus!
+  fromReservation: Boolean!
+  buyIns: [BuyIn!]!
+  rebuyCount: Int!
+  createdAt: String!
+}
+
+enum GameEntryStatus {
+  ALIVE
+  SIT_OUT
+}
+
+type BuyIn {
+  id: ID!
+  type: BuyInType!
+  paymentMethod: PaymentMethod!
+  amount: Int!
+  createdAt: String!
+}
+
+enum BuyInType {
+  INITIAL
+  RE_BUY
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  POINTS
+}
+
+type PaymentSummary {
+  cash: MethodSummary!
+  card: MethodSummary!
+  points: MethodSummary!
+  total: MethodSummary!
+}
+
+type MethodSummary {
+  buyIn: Tally!
+  rebuy: Tally!
+  total: Tally!
+}
+
+type Tally {
+  count: Int!
+  amount: Long!
 }
 
 type PublicStore {

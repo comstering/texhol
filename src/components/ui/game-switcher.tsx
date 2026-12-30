@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { GAME_STATUS_LABEL, type GameStatus } from "@/lib/domain";
 
 export type SwitcherGame = {
@@ -21,8 +24,18 @@ export function GameSwitcher({
   /** 저장 중에는 전환을 막는다. */
   disabled?: boolean;
 }) {
+  const navRef = useRef<HTMLElement>(null);
+
+  // 현재 게임이 가로로 가려져 있으면 보이게 한다. 세로 위치는 건드리지 않는다.
+  useEffect(() => {
+    const nav = navRef.current;
+    const current = nav?.querySelector<HTMLElement>("[aria-current]");
+    if (!nav || !current) return;
+    nav.scrollLeft = current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
+  }, [currentId]);
+
   return (
-    <nav aria-label="게임 전환" className="flex gap-1 overflow-x-auto bg-surface px-3 pt-2 [scrollbar-width:none]">
+    <nav ref={navRef} aria-label="게임 전환" className="relative flex gap-1 overflow-x-auto bg-surface px-3 pt-2 [scrollbar-width:none]">
       {games.map((game) => {
         const current = game.id === currentId;
         const props = {

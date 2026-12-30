@@ -1,0 +1,83 @@
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { clientRequest } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/graphql";
+import { loginHref } from "@/lib/auth";
+import { useMounted } from "@/lib/use-mounted";
+
+/** 다른 기기의 변경이 10초 안에 보이게 한다(AC-156). 요청 시간을 빼고 8초. */
+const POLL_MS = 8_000;
+
+/**
+ * 스태프 화면의 조회. 화면이 보이는 동안 주기적으로 다시 읽는다.
+ * 실패해도 보던 값은 둔다(failure에 오류 코드, loadedAt은 마지막 성공 시각).
+ */
+export function useStaffData<T>({
+  query,
+  variables,
+  path,
+}: {
+  query: string;
+  /** 참조가 바뀌면 다시 읽는다. */
+  variables?: Record<string, unknown>;
+  /** 로그인이 풀렸을 때 돌아올 화면 */
+  path: string;
+}) {
+  const router = useRouter();
+  const mounted = useMounted();
+  const [data, setData] = useState<T | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null);
+  const latestRequest = useRef(0);
+  const inFlight = useRef(0);
+
+  /** 다시 읽어 화면에 반영하고 돌려준다. 실패하면 null. */
+  const reload = useCallback(() => {
+    const request = ++latestRequest.current;
+    inFlight.current += 1;
+    return clientRequest<T>(query, variables).then(
+      (next) => {
+        inFlight.current -= 1;
+        // 늦게 온 앞선 응답으로 덮지 않는다.
+        if (request === latestRequest.current) {
+          setData(next);
+          setFailure(null);
+          setLoadedAt(new Date());
+        }
+        return next;
+      },
+      (cause: unknown) => {
+        inFlight.current -= 1;
+        if (!mounted.current) return null;
+        const code = cause instanceof ApiError ? cause.code : "NETWORK";
+        if (code === "UNAUTHENTICATED") router.replace(loginHref(path));
+        else if (request === latestRequest.current) setFailure(code);
+        return null;
+      },
+    );
+  }, [query, variables, path, router, mounted]);
+
+  useEffect(() => {
+    void reload();
+    // 앞 요청을 기다리는 동안과 화면이 가려진 동안에는 읽지 않는다.
+    const poll = () => {
+      if (document.visibilityState === "visible" && inFlight.current === 0) void reload();
+    };
+    const timer = setInterval(poll, POLL_MS);
+    document.addEventListener("visibilitychange", poll);
+    window.addEventListener("online", poll);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", poll);
+      window.removeEventListener("online", poll);
+    };
+  }, [reload]);
+
+  /** 첫 조회가 실패했을 때의 "다시 시도" */
+  const retry = useCallback(() => {
+    setFailure(null);
+    void reload();
+  }, [reload]);
+
+  return { data, failure, loadedAt, reload, retry };
+}
