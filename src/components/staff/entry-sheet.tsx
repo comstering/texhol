@@ -15,8 +15,10 @@ import { AMOUNT_BLANK, AMOUNT_OVER } from "@/lib/messages";
 import {
   buyInLabels,
   findBuyIn,
+  isStale,
   MAX_PAYMENT,
   type BuyIn,
+  type Draft,
   type Entry,
   type GameSessionData,
 } from "@/lib/staff/game";
@@ -53,6 +55,15 @@ const RENAME = `
 
 const focusCandidates = (entryId: string) => [entryNameId(entryId), "entries-title", "waiting-title"];
 
+function draftOf(entry: Entry, view: View): Draft | null {
+  if (view.name === "rename") return { kind: "entry", id: entry.id, nickname: entry.nickname };
+  if (view.name !== "edit") return null;
+  const buyIn = entry.buyIns.find((item) => item.id === view.buyInId);
+  return buyIn
+    ? { kind: "record", id: buyIn.id, paymentMethod: buyIn.paymentMethod, amount: buyIn.amount }
+    : null;
+}
+
 type View = { name: "main" } | { name: "edit"; buyInId: string } | { name: "rename" };
 type Confirm = { kind: "delete"; buyInId: string } | { kind: "cancel" } | null;
 
@@ -60,10 +71,12 @@ type Confirm = { kind: "delete"; buyInId: string } | { kind: "cancel" } | null;
 export function EntrySheet({
   entry,
   onClose,
+  onDraft,
   ...props
 }: CorrectionProps & {
   /** 없으면 닫혀 있다. */
   entry: Entry | null;
+  onDraft: (draft: Draft | null) => void;
 }) {
   const toast = useToast();
   const [view, setView] = useState<View>({ name: "main" });
@@ -90,6 +103,8 @@ export function EntrySheet({
   function show(next: View) {
     setView(next);
     clear();
+    // 수정 화면을 열 때의 값을 알려, 다른 기기가 바꾸면 닫게 한다.
+    onDraft(entry ? draftOf(entry, next) : null);
   }
 
   function close() {
@@ -103,7 +118,7 @@ export function EntrySheet({
       mutation: SET_OUT,
       input: { entryId: id, out },
       applied: (session) => findEntry(session, id)?.status === (out ? "SIT_OUT" : "ALIVE"),
-      exists: (session) => findEntry(session, id) !== undefined,
+      untouched: (session) => findEntry(session, id) !== undefined,
       done: () => {
         toast.show({ text: `${nickname}님 ${out ? "아웃" : "복귀"}` });
         close();
@@ -119,7 +134,11 @@ export function EntrySheet({
         const now = findBuyIn(session, buyIn.id);
         return now?.paymentMethod === paymentMethod && now.amount === amount;
       },
-      exists: (session) => findBuyIn(session, buyIn.id) !== undefined,
+      untouched: (session) =>
+        !isStale(
+          { kind: "record", id: buyIn.id, paymentMethod: buyIn.paymentMethod, amount: buyIn.amount },
+          session,
+        ),
       done: () => {
         toast.show({ text: "기록을 고쳤어요" });
         show({ name: "main" });
@@ -157,7 +176,7 @@ export function EntrySheet({
       mutation: RENAME,
       input: { entryId: id, nickname },
       applied: (session) => findEntry(session, id)?.nickname === nickname,
-      exists: (session) => findEntry(session, id) !== undefined,
+      untouched: (session) => !isStale({ kind: "entry", id, nickname: before }, session),
       done: () => {
         toast.show({ text: "저장했어요" });
         close();

@@ -57,7 +57,7 @@ export function entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, f
   /** 그 게임의 다른 참가자·대기 예약과 겹치는 닉네임은 안 된다. */
   const freeNickname = (session, raw, self) => {
     const nickname = raw.trim();
-    if (!nickname || nickname.length > 20) fail("INVALID_INPUT");
+    if (!nickname || [...nickname].length > 20) fail("INVALID_INPUT");
     const others = [...session.entries, ...session.reservations].filter((item) => item !== self);
     if (others.some((item) => same(item.nickname, nickname))) fail("DUPLICATE_NICKNAME");
     return nickname;
@@ -80,7 +80,7 @@ export function entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, f
     const rejected = [];
     for (const raw of nicknames) {
       const nickname = raw.trim();
-      const reason = !nickname ? "BLANK" : nickname.length > 20 ? "TOO_LONG" : reject(nickname);
+      const reason = !nickname ? "BLANK" : [...nickname].length > 20 ? "TOO_LONG" : reject(nickname);
       if (reason) rejected.push({ nickname, reason });
       else added.push(add(nickname));
     }

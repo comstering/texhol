@@ -6,6 +6,8 @@ import {
   correctionOutcome,
   failureKind,
   hasAny,
+  isStale,
+  nicknameProblem,
   isRecorded,
   targetKey,
   parseNicknames,
@@ -137,4 +139,30 @@ test("저장 확인의 닉네임은 대소문자·전각을 가리지 않는다"
 test("결제 기록의 이름은 바인, 리바이 순번이다", () => {
   const buyIn = (type: "INITIAL" | "RE_BUY") => ({ id: "b", type, paymentMethod: "CASH" as const, amount: 0, createdAt: "" });
   assert.deepEqual(buyInLabels([buyIn("INITIAL"), buyIn("RE_BUY"), buyIn("RE_BUY")]), ["바인", "리바이 1", "리바이 2"]);
+});
+
+test("앞선 시도의 결과를 몰랐다면 '없다'는 거절은 저장된 것이다", () => {
+  assert.equal(correctionOutcome("NOT_FOUND", false, true, true), "saved");
+  assert.equal(correctionOutcome("NOT_FOUND", false, false, true), "gone");
+  assert.equal(correctionOutcome("NOT_FOUND", false, null, true), "gone");
+});
+
+test("수정 화면을 연 뒤 다른 기기가 바꾸면 낡은 값이다", () => {
+  const record = { kind: "record" as const, id: "b", paymentMethod: "CASH" as const, amount: 50000 };
+  const now = session({ entries: [entry] });
+  assert.equal(isStale(record, now), false);
+  assert.equal(isStale({ ...record, amount: 30000 }, now), true);
+  assert.equal(isStale(record, session({})), true);
+  assert.equal(isStale({ kind: "entry", id: "e1", nickname: "라쿤" }, now), false);
+  assert.equal(isStale({ kind: "entry", id: "e1", nickname: "너구리" }, now), true);
+  const reserved = session({ reservations: [{ ...waiting, arrivalTime: "22:00" }] });
+  const draft = { kind: "reservation" as const, id: waiting.id, nickname: waiting.nickname, arrivalTime: "22:00" };
+  assert.equal(isStale(draft, reserved), false);
+  assert.equal(isStale({ ...draft, arrivalTime: "20:30" }, reserved), true);
+});
+
+test("닉네임 길이는 글자로 센다", () => {
+  assert.equal(nicknameProblem("🦈".repeat(20)), "");
+  assert.equal(nicknameProblem("🦈".repeat(21)), "20자를 넘어요.");
+  assert.equal(nicknameProblem(""), "닉네임을 적어 주세요.");
 });

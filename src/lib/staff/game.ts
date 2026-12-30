@@ -171,13 +171,43 @@ export function failureKind(code: string) {
 
 const GONE = new Set(["NOT_FOUND", "GAME_SESSION_CLOSED", "RESERVATION_NOT_WAITING", "INVALID_STATUS_CHANGE"]);
 
+/** 수정 화면을 열 때의 값. 그사이 다른 기기가 바꾸면 옛값으로 덮지 않고 닫는다. */
+export type Draft =
+  | { kind: "record"; id: string; paymentMethod: PaymentMethod; amount: number }
+  | { kind: "entry"; id: string; nickname: string }
+  | { kind: "reservation"; id: string; nickname: string; arrivalTime: string | null };
+
+export function isStale(draft: Draft, session: GameSessionData): boolean {
+  if (draft.kind === "record") {
+    const now = findBuyIn(session, draft.id);
+    return now?.paymentMethod !== draft.paymentMethod || now.amount !== draft.amount;
+  }
+  if (draft.kind === "entry") {
+    return session.entries.find((item) => item.id === draft.id)?.nickname !== draft.nickname;
+  }
+  const now = session.reservations.find((item) => item.id === draft.id);
+  return now?.nickname !== draft.nickname || (now.arrivalTime ?? null) !== draft.arrivalTime;
+}
+
+/** 서버처럼 글자(코드 포인트)로 센다. 이모지 하나는 1자다. */
+export function nicknameProblem(nickname: string): string {
+  if (!nickname) return "닉네임을 적어 주세요.";
+  return [...nickname].length > 20 ? "20자를 넘어요." : "";
+}
+
 /**
  * 정정 저장이 실패했을 때의 갈래. applied는 다시 읽은 값에 바꾼 내용이 있는지(못 읽었으면 null).
  * gone은 그사이 대상이 사라졌거나 게임이 끝난 것이다.
+ * 같은 요청을 앞서 보내 결과를 몰랐다면(afterUnknown), "없다"는 거절은 앞 요청이 저장한 것일 수 있다.
  */
-export function correctionOutcome(code: string, unsure: boolean, applied: boolean | null) {
+export function correctionOutcome(
+  code: string,
+  unsure: boolean,
+  applied: boolean | null,
+  afterUnknown = false,
+) {
   if (code === "DUPLICATE_NICKNAME") return "duplicate";
-  if (GONE.has(code)) return "gone";
+  if (GONE.has(code)) return afterUnknown && applied ? "saved" : "gone";
   if (!unsure) return "failed";
   if (applied === null) return "unknown";
   return applied ? "saved" : "failed";

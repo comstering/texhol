@@ -6,7 +6,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, TextInput } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
-import type { Reservation } from "@/lib/staff/game";
+import { isStale, type Draft, type Reservation } from "@/lib/staff/game";
 import { useCorrection, type CorrectionProps } from "@/lib/staff/use-correction";
 import { useFallbackFocus } from "@/lib/use-fallback-focus";
 import { reservationNameId } from "./game-panels";
@@ -29,8 +29,10 @@ const focusCandidates = (reservationId: string) => [reservationNameId(reservatio
 export function ReservationSheet({
   reservation,
   onClose,
+  onDraft,
   ...props
 }: CorrectionProps & {
+  onDraft: (draft: Draft | null) => void;
   /** 없으면 닫혀 있다. */
   reservation: Reservation | null;
 }) {
@@ -64,7 +66,11 @@ export function ReservationSheet({
         const now = find(session.reservations, id);
         return now?.nickname === nickname && (now.arrivalTime ?? null) === arrivalTime;
       },
-      exists: (session) => find(session.reservations, id) !== undefined,
+      untouched: (session) =>
+        !isStale(
+          { kind: "reservation", id, nickname: before, arrivalTime: arrivalBefore ?? null },
+          session,
+        ),
       done: () => {
         toast.show({ text: "저장했어요" });
         close();
@@ -123,6 +129,12 @@ export function ReservationSheet({
                 onClick={() => {
                   clear();
                   setEditing(true);
+                  onDraft({
+                    kind: "reservation",
+                    id: reservation.id,
+                    nickname: reservation.nickname,
+                    arrivalTime: reservation.arrivalTime ?? null,
+                  });
                 }}
               >
                 닉네임·도착 시간 수정

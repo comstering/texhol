@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, TextInput } from "@/components/ui/field";
+import { nicknameProblem } from "@/lib/staff/game";
 
 /** 닉네임 고치기. 함께 고치는 칸은 children으로 넣고 FormData로 읽는다. */
 export function NicknameForm({
@@ -35,7 +36,7 @@ export function NicknameForm({
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nickname = name.trim();
-    const next = !nickname ? "닉네임을 적어 주세요." : nickname.length > 20 ? "20자를 넘어요." : "";
+    const next = nicknameProblem(nickname);
     setProblem(next);
     setEdited(false);
     if (next) return inputRef.current?.focus();

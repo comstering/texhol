@@ -31,7 +31,7 @@ import { EntryList, PaymentTable, WaitingList } from "./game-panels";
 import { OfflineNotice } from "./offline-notice";
 import { PayPanel } from "./pay-panel";
 import { ReservationSheet } from "./reservation-sheet";
-import { StatusSheet } from "./status-sheet";
+import { STATUS_BUTTON_ID, StatusSheet } from "./status-sheet";
 
 const PAYMENT_FIELDS = "buyIn { count amount } rebuy { count amount } total { count amount }";
 const GAME = `
@@ -116,6 +116,7 @@ export function GameBoard({
   const editable = session !== undefined && session.status !== "CLOSED";
   const sheet = desk.sheet;
   const sheetProps = {
+    pendingRef: desk.pendingRef,
     saving: desk.correcting,
     setSaving: desk.setCorrecting,
     onClose: desk.closeSheet,
@@ -184,6 +185,7 @@ export function GameBoard({
           <div className="flex flex-wrap items-center gap-3">
             {session ? (
               <Button
+                id={STATUS_BUTTON_ID}
                 aria-label={`게임 상태: ${GAME_STATUS_LABEL[session.status]}`}
                 aria-haspopup="dialog"
                 disabled={busy}
@@ -262,6 +264,7 @@ export function GameBoard({
             <>
               <EntrySheet
                 entry={(sheet?.kind === "entry" && session.entries.find((item) => item.id === sheet.id)) || null}
+                onDraft={desk.changeDraft}
                 {...sheetProps}
               />
               <ReservationSheet
@@ -269,6 +272,7 @@ export function GameBoard({
                   (sheet?.kind === "reservation" && session.reservations.find((item) => item.id === sheet.id)) ||
                   null
                 }
+                onDraft={desk.changeDraft}
                 {...sheetProps}
               />
               <StatusSheet open={sheet?.kind === "status"} session={session} role={role} {...sheetProps} />

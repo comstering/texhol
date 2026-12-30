@@ -9,12 +9,17 @@ import { useToast } from "@/components/ui/toast";
 import { GAME_STATUS_LABEL, type GameStatus, type Role } from "@/lib/domain";
 import type { GameSessionData } from "@/lib/staff/game";
 import { useCorrection, type CorrectionProps } from "@/lib/staff/use-correction";
+import { useFallbackFocus } from "@/lib/use-fallback-focus";
 
 const UPDATE_STATUS = `
   mutation UpdateGameSessionStatus($input: UpdateGameSessionStatusInput!) {
     updateGameSessionStatus(input: $input) { gameSession { id } }
   }
 `;
+
+export const STATUS_BUTTON_ID = "game-status-button";
+// 종료 확인과 함께 닫히면 연 버튼으로 돌아가지 못한다.
+const focusCandidates = () => [STATUS_BUTTON_ID];
 
 /** 게임 상태 변경과 O-5 종료 확인 */
 export function StatusSheet({
@@ -27,6 +32,7 @@ export function StatusSheet({
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
   const { run, saving, error, clear } = useCorrection({ ...props, onGone: close });
+  useFallbackFocus(open ? STATUS_BUTTON_ID : undefined, focusCandidates);
   const [shown, setShown] = useState(open);
   if (open !== shown) {
     setShown(open);
@@ -54,6 +60,8 @@ export function StatusSheet({
   }
 
   const closed = session.status === "CLOSED";
+  // 다른 기기가 먼저 종료했으면 확인할 것이 없다. 남겨 두면 다시 연 뒤에 저절로 뜬다.
+  if (confirming && closed && !saving) setConfirming(false);
   const waiting = session.reservations.length;
   // 종료 확인 중에는 확인 창이 오류와 저장 중 표시를 맡는다.
   const button = (status: GameStatus, label: string) => (
@@ -97,8 +105,7 @@ export function StatusSheet({
         </div>
       </Sheet>
       <ConfirmDialog
-        // 다른 기기에서 이미 종료했으면 확인할 것이 없다.
-        open={open && confirming && (saving || !closed)}
+        open={open && confirming}
         title={`${session.game.name} ${session.round}부를 종료할까요?`}
         confirmLabel="게임 종료"
         onConfirm={() => change("CLOSED")}

@@ -12,12 +12,15 @@ import {
   canPay,
   failureKind,
   isRecorded,
+  isStale,
   targetKey,
+  type Draft,
   type Entry,
   type GameData,
   type PayAttempt,
   type PayTarget,
 } from "./game";
+import type { PendingCorrection } from "./use-correction";
 import { useStaffData } from "./use-staff-data";
 
 const PAY_FAILED = "저장하지 못했어요. 연결을 확인하고 수단을 다시 눌러 주세요.";
@@ -72,6 +75,9 @@ export function useGameDesk(query: string, variables: { id: string }) {
   /** 열린 정정·상태 시트 */
   const [sheet, setSheet] = useState<SheetTarget | null>(null);
   const [correcting, setCorrecting] = useState(false);
+  /** 열린 수정 화면의 처음 값 */
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const pendingRef = useRef<PendingCorrection | null>(null);
   // 요청 키는 결과가 확인될 때까지 대상마다 하나다. 같은 키로 다시 보내면 서버가 한 번만 저장하고,
   // 수단이나 금액이 다르면 REQUEST_ID_CONFLICT로 알려 준다.
   const requestIds = useRef(new Map<string, string>());
@@ -104,15 +110,22 @@ export function useGameDesk(query: string, variables: { id: string }) {
         found.kind === "rebuy"
           ? found.id
           : gameSession.entries.find((item) => item.nickname === found.nickname)?.id;
-      toast.show(withCorrect(recorded(found), entryId));
+      // 저장 중이거나 시트가 열려 있으면 "정정"을 달지 않는다. 누르면 보던 줄이 닫혀 실패가 숨는다.
+      const idle = !saving && returning === null && !correcting && !adding && !sheet && paying.current === null;
+      toast.show(idle ? withCorrect(recorded(found), entryId) : { text: recorded(found) });
       if (open && targetKey(open) === key) {
         closePanel();
         open = null;
       }
     }
     if (saving || correcting) return;
-    if (sheet && !stillOpen(sheet, gameSession)) {
-      setSheet(null);
+    const pending = pendingRef.current;
+    if (sheet && pending?.applied(gameSession)) {
+      // 응답을 잃은 정정이 반영돼 있다.
+      pendingRef.current = null;
+      pending.done();
+    } else if (sheet && (!stillOpen(sheet, gameSession) || (draft && isStale(draft, gameSession)))) {
+      showSheet(null);
       toast.show({ text: CHANGED });
     }
     if (open && !canPay(open, gameSession)) {
@@ -142,10 +155,21 @@ export function useGameDesk(query: string, variables: { id: string }) {
       : undefined,
   });
 
+  /** 수정 화면이 바뀌면 앞서 결과를 모르던 저장은 더 따라가지 않는다. */
+  function changeDraft(next: Draft | null) {
+    pendingRef.current = null;
+    setDraft(next);
+  }
+
+  function showSheet(target: SheetTarget | null) {
+    changeDraft(null);
+    setSheet(target);
+  }
+
   /** 시트를 열면 펼친 결제 줄은 닫는다. */
   function openSheet(target: SheetTarget) {
     closePanel();
-    setSheet(target);
+    showSheet(target);
   }
 
   function toLogin() {
@@ -295,7 +319,9 @@ export function useGameDesk(query: string, variables: { id: string }) {
     setAdding,
     sheet,
     openSheet,
-    closeSheet: () => setSheet(null),
+    closeSheet: () => showSheet(null),
+    changeDraft,
+    pendingRef,
     correcting,
     setCorrecting,
     openPanel,
