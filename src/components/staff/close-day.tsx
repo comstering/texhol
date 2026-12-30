@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
@@ -9,8 +9,8 @@ import { clientRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
 import { SAVE_FAILED } from "@/lib/messages";
+import { closeSummary, type TodaySession } from "@/lib/staff/today";
 import { useMounted } from "@/lib/use-mounted";
-import { useSafeRefresh } from "./use-safe-refresh";
 
 const CLOSE = `
   mutation CloseBusinessDay($input: CloseBusinessDayInput!) {
@@ -18,40 +18,103 @@ const CLOSE = `
   }
 `;
 
-/** 영업 마감. date는 화면에 보인 영업일이다(06:00을 넘겨도 다른 날을 닫지 않는다). */
+const REMAINING = `
+  query RemainingGames { businessDay { date gameSessions { status waitingCount } } }
+`;
+
+type Target = { date: string; games: number; reservations: number };
+
+/**
+ * 영업 마감. 남은 게임이 없으면 버튼만 숨긴다(확인창은 응답을 기다리는 동안 남아야 한다).
+ */
 export function CloseDay({
   date,
   games,
   reservations,
-}: {
-  date: string;
-  games: number;
-  reservations: number;
+  focusId,
+}: Target & {
+  /** 버튼이 사라질 때 초점을 받을 요소 */
+  focusId: string;
 }) {
   const router = useRouter();
   const toast = useToast();
   const mounted = useMounted();
-  const safeRefresh = useSafeRefresh();
-  const [open, setOpen] = useState(false);
+  // 확인창이 가리키는 영업일. 누른 순간에 고정해 06:00을 넘겨도 그날을 마감한다(AC-172).
+  const [target, setTarget] = useState<Target | null>(null);
+  const [checking, setChecking] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [focusRequest, setFocusRequest] = useState(0);
+  const attempt = useRef(0);
+
+  // 대화상자가 연 버튼에 초점을 돌려준 뒤에 실행된다(자식 effect가 먼저다).
+  useEffect(() => {
+    if (focusRequest) document.getElementById(focusId)?.focus();
+  }, [focusRequest, focusId]);
+
+  /** 남은 수를 읽는다. 그 영업일이 이미 지났거나 서버에 닿지 않으면 null. */
+  async function readRemaining(day: string) {
+    try {
+      const { businessDay } = await clientRequest<{
+        businessDay: { date: string; gameSessions: TodaySession[] };
+      }>(REMAINING);
+      if (businessDay.date !== day) return null;
+      return closeSummary(businessDay.gameSessions);
+    } catch {
+      return null;
+    }
+  }
+
+  function dismiss() {
+    attempt.current += 1;
+    setTarget(null);
+    setChecking(false);
+    if (games === 0) setFocusRequest((count) => count + 1);
+  }
+
+  function finish(text: string) {
+    attempt.current += 1;
+    toast.show({ text });
+    setTarget(null);
+    setFocusRequest((count) => count + 1);
+    router.refresh();
+  }
+
+  async function openDialog() {
+    const current = ++attempt.current;
+    const shown = { date, games, reservations };
+    setTarget(shown);
+    setError("");
+    setChecking(true);
+    // 다른 기기에서 바뀐 수를 읽은 뒤에 확정할 수 있다.
+    const latest = await readRemaining(shown.date);
+    if (!mounted.current || attempt.current !== current) return;
+    setChecking(false);
+    if (!latest) return;
+    if (latest.games === 0) return finish("이미 영업을 마감했어요");
+    router.refresh();
+    setTarget({ date: shown.date, ...latest });
+  }
 
   async function close() {
+    if (!target) return;
     setPending(true);
     setError("");
     try {
-      await clientRequest(CLOSE, { input: { date } });
-      toast.show({ text: "영업을 마감했어요" });
-      if (!mounted.current) return;
-      setOpen(false);
-      router.refresh();
+      await clientRequest(CLOSE, { input: { date: target.date } });
+      if (!mounted.current) return toast.show({ text: "영업을 마감했어요" });
+      finish("영업을 마감했어요");
     } catch (cause) {
       if (!mounted.current) return toast.show({ text: SAVE_FAILED, tone: "alert" });
       if (cause instanceof ApiError && cause.code === "UNAUTHENTICATED") {
         return router.replace(loginHref("/staff"));
       }
+      // 저장됐는데 응답만 잃었을 수 있다.
+      const latest = await readRemaining(target.date);
+      if (!mounted.current) return;
+      if (latest?.games === 0) return finish("영업을 마감했어요");
+      if (latest) router.refresh();
       setError(SAVE_FAILED);
-      void safeRefresh();
     } finally {
       if (mounted.current) setPending(false);
     }
@@ -59,28 +122,26 @@ export function CloseDay({
 
   return (
     <>
-      <Button
-        wide
-        className="tab:w-auto"
-        onClick={() => {
-          // 다른 기기에서 바뀐 수를 다시 읽고 보인다.
-          void safeRefresh();
-          setError("");
-          setOpen(true);
-        }}
-      >
-        영업 마감
-      </Button>
+      {games > 0 ? (
+        // 주 행동과 떨어뜨린다.
+        <div className="mt-10">
+          <Button wide className="tab:w-auto" onClick={openDialog}>
+            영업 마감
+          </Button>
+        </div>
+      ) : null}
       <ConfirmDialog
-        open={open}
+        open={target !== null}
         title="오늘 영업을 마감할까요?"
         confirmLabel="영업 마감"
         onConfirm={close}
-        onClose={() => setOpen(false)}
+        onClose={dismiss}
         pending={pending}
+        confirmDisabled={checking}
         error={error}
       >
-        남은 게임 {games}개가 종료되고 대기 예약 {reservations}건이 취소돼요. 기록은 현황에 남아요.
+        남은 게임 {target?.games}개가 종료되고 대기 예약 {target?.reservations}건이 취소돼요. 기록은
+        현황에 남아요.
       </ConfirmDialog>
     </>
   );

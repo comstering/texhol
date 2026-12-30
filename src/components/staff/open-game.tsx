@@ -10,11 +10,15 @@ import { inputClass } from "@/components/ui/field";
 import { clientRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
+import type { Role } from "@/lib/domain";
 import { formatWon } from "@/lib/format";
 import { SAVE_FAILED } from "@/lib/messages";
 import type { OpenableGame } from "@/lib/staff/today";
 import { useMounted } from "@/lib/use-mounted";
-import { useSafeRefresh } from "./use-safe-refresh";
+
+const OPENED_ROUNDS = `
+  query OpenedRounds { businessDay { date } games { id nextRound } }
+`;
 
 const OPEN = `
   mutation OpenGameSession($input: OpenGameSessionInput!) {
@@ -23,17 +27,25 @@ const OPEN = `
 `;
 
 /** O-4 게임 열기. 줄의 버튼을 누르면 확인 없이 열린다. */
-export function OpenGame({ games }: { games: OpenableGame[] }) {
+export function OpenGame({
+  date,
+  role,
+  games,
+}: {
+  date: string;
+  role: Role;
+  games: OpenableGame[];
+}) {
   const router = useRouter();
   const toast = useToast();
   const mounted = useMounted();
-  const safeRefresh = useSafeRefresh();
   const [open, setOpen] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [emptyTimeId, setEmptyTimeId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const times = useRef(new Map<string, HTMLInputElement>());
-  // 같은 게임·시간을 다시 누르면 같은 키를 보낸다(응답만 잃은 경우 두 번 열리지 않게).
+  // 키는 "영업일·게임·버튼에 보인 부"마다 하나다. 그 부를 열려는 요청은 다시 눌러도 같은 키라
+  // 두 번 열리지 않고, 목록이 다시 읽혀 다음 부가 보이면 새 키가 된다. 시트를 닫아도 남긴다.
   const requestIds = useRef(new Map<string, string>());
 
   async function openSession(game: OpenableGame) {
@@ -42,7 +54,7 @@ export function OpenGame({ games }: { games: OpenableGame[] }) {
     setEmptyTimeId(startTime ? null : game.id);
     if (!startTime) return times.current.get(game.id)?.focus();
 
-    const key = `${game.id}|${startTime}`;
+    const key = `${date}|${game.id}|${game.nextRound}`;
     const clientRequestId = requestIds.current.get(key) ?? crypto.randomUUID();
     requestIds.current.set(key, clientRequestId);
     setPendingId(game.id);
@@ -51,29 +63,50 @@ export function OpenGame({ games }: { games: OpenableGame[] }) {
         openGameSession: { gameSession: { round: number; game: { name: string } } };
       }>(OPEN, { input: { clientRequestId, gameId: game.id, startTime } });
       const { gameSession } = openGameSession;
-      requestIds.current.delete(key);
-      toast.show({ text: `${gameSession.game.name} ${gameSession.round}부를 열었어요` });
-      if (!mounted.current) return;
-      setOpen(false);
-      router.refresh();
+      const text = `${gameSession.game.name} ${gameSession.round}부를 열었어요`;
+      if (!mounted.current) return toast.show({ text });
+      finish(text);
     } catch (cause) {
-      const code = cause instanceof ApiError ? cause.code : "";
       if (!mounted.current) return toast.show({ text: SAVE_FAILED, tone: "alert" });
-      if (code === "UNAUTHENTICATED") return router.replace(loginHref("/staff"));
-      if (code === "REQUEST_ID_CONFLICT") requestIds.current.delete(key);
+      if (cause instanceof ApiError && cause.code === "UNAUTHENTICATED") {
+        return router.replace(loginHref("/staff"));
+      }
+      // 저장됐는데 응답만 잃었을 수 있다. 그 부가 이미 있으면 다시 누르게 하지 않는다.
+      const opened = await isOpened(game);
+      if (!mounted.current) return;
+      // refresh는 경로마다 한 번만 부른다(연달아 두 번 부르면 화면 반영이 늦어진다).
+      if (opened) return finish(`${game.name} ${game.nextRound}부가 열려 있어요`);
+      if (opened === false) router.refresh();
       setError(SAVE_FAILED);
-      // 이미 저장됐는지 목록을 다시 읽는다.
-      void safeRefresh();
     } finally {
       if (mounted.current) setPendingId(null);
     }
+  }
+
+  /** 열려던 부가 생겼는지 읽는다. 서버에 닿지 않으면 null. */
+  async function isOpened(game: OpenableGame) {
+    try {
+      const latest = await clientRequest<{
+        businessDay: { date: string };
+        games: Pick<OpenableGame, "id" | "nextRound">[];
+      }>(OPENED_ROUNDS);
+      const round = latest.games.find((item) => item.id === game.id)?.nextRound ?? 0;
+      return latest.businessDay.date === date && round > game.nextRound;
+    } catch {
+      return null;
+    }
+  }
+
+  function finish(text: string) {
+    toast.show({ text });
+    setOpen(false);
+    router.refresh();
   }
 
   function close() {
     setOpen(false);
     setError("");
     setEmptyTimeId(null);
-    requestIds.current.clear();
   }
 
   const pending = pendingId !== null;
@@ -86,7 +119,12 @@ export function OpenGame({ games }: { games: OpenableGame[] }) {
       </Button>
       <Sheet open={open} title="게임 열기" onClose={close} busy={pending}>
         {games.length === 0 ? (
-          <p className="py-4 text-center font-bold">열 수 있는 게임 종류가 없어요</p>
+          <div className="py-4 text-center">
+            <p className="font-bold">열 수 있는 게임 종류가 없어요</p>
+            {role === "STAFF" ? (
+              <p className="mt-1 text-sm text-ink-2">점장에게 게임 종류를 요청해 주세요.</p>
+            ) : null}
+          </div>
         ) : (
           // grid-cols-1: 긴 게임 이름이 시트를 넓히지 않게 한다.
           <ul className="grid grid-cols-1 gap-3">
