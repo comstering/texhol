@@ -1,13 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, TextInput } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { TopBar } from "@/components/ui/top-bar";
 import { clientRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/graphql";
+import { SAVE_FAILED } from "@/lib/messages";
+import { useMounted } from "@/lib/use-mounted";
 
 const LOGIN = `
   mutation Login($input: LoginInput!) {
@@ -19,19 +21,11 @@ const MESSAGES: Record<string, string> = {
   LOGIN_FAILED: "아이디 또는 비밀번호가 맞지 않아요.",
   LOGIN_LOCKED: "로그인 시도가 많아요. 잠시 후 다시 시도해 주세요.",
 };
-const SAVE_FAILED = "저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.";
 
 export function LoginScreen({ next }: { next: string }) {
   const router = useRouter();
   const toast = useToast();
-  // 저장 중에 브라우저 뒤로 가기로 벗어났는지 본다.
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const mounted = useMounted();
   const loginIdRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const [errors, setErrors] = useState({ loginId: "", password: "" });

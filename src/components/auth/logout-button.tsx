@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { clientRequest } from "@/lib/api/client";
+import { SAVE_FAILED } from "@/lib/messages";
 
 export function LogoutButton() {
   const toast = useToast();
@@ -16,7 +17,7 @@ export function LogoutButton() {
       // 새로 읽어 클라이언트에 남은 스태프 화면을 버린다.
       window.location.assign("/login");
     } catch {
-      toast.show({ text: "저장하지 못했어요. 연결을 확인하고 다시 눌러 주세요.", tone: "alert" });
+      toast.show({ text: SAVE_FAILED, tone: "alert" });
       setPending(false);
     }
   }

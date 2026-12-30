@@ -12,6 +12,7 @@ export function ConfirmDialog({
   onConfirm,
   onClose,
   pending = false,
+  confirmDisabled = false,
   error,
   children,
 }: {
@@ -21,6 +22,8 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onClose: () => void;
   pending?: boolean;
+  /** 결과를 다시 확인하는 동안처럼 아직 확정할 수 없을 때 */
+  confirmDisabled?: boolean;
   /** 저장 실패 문구 */
   error?: string;
   children: React.ReactNode;
@@ -34,7 +37,7 @@ export function ConfirmDialog({
         {error}
       </p>
       <div className="grid gap-2">
-        <Button variant="danger" wide pending={pending} onClick={onConfirm}>
+        <Button variant="danger" wide pending={pending} disabled={confirmDisabled} onClick={onConfirm}>
           {confirmLabel}
         </Button>
         <Button wide disabled={pending} onClick={onClose}>

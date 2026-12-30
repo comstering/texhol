@@ -7,11 +7,29 @@ type Query {
 
   me: Account!
   businessDay: BusinessDay!
+  games: [Game!]!
 }
 
 type Mutation {
   login(input: LoginInput!): LoginPayload!
   logout: Boolean!
+
+  openGameSession(input: OpenGameSessionInput!): GameSessionPayload!
+  closeBusinessDay(input: CloseBusinessDayInput!): BusinessDay!
+}
+
+input OpenGameSessionInput {
+  clientRequestId: ID!
+  gameId: ID!
+  startTime: String!
+}
+
+input CloseBusinessDayInput {
+  date: String!
+}
+
+type GameSessionPayload {
+  gameSession: GameSession!
 }
 
 input LoginInput {
@@ -45,6 +63,28 @@ type Store {
 
 type BusinessDay {
   date: String!
+  gameSessions: [GameSession!]!
+}
+
+type Game {
+  id: ID!
+  name: String!
+  startTime: String!
+  buyInAmount: Int!
+  active: Boolean!
+  nextRound: Int!
+}
+
+type GameSession {
+  id: ID!
+  businessDate: String!
+  game: Game!
+  round: Int!
+  startTime: String!
+  status: GameSessionStatus!
+  waitingCount: Int!
+  entryCount: Int!
+  activeCount: Int!
 }
 
 type PublicStore {
