@@ -100,6 +100,9 @@ function DayField({
       <Field label="영업일" hint={disabled ? "지난 영업일은 점장만 볼 수 있어요." : undefined}>
         <TextInput
           type="date"
+          // 네 자리 연도에서 월 칸으로 넘어가게 한다. parseDateParam의 20xx와 같은 범위.
+          min="2000-01-01"
+          max="2099-12-31"
           value={draft}
           disabled={disabled}
           className="disabled:bg-surface-2 disabled:text-ink-2"

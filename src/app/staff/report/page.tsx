@@ -12,19 +12,19 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** S-04 영업일 현황. 로그인 확인과 매장은 서버에서, 합계는 브라우저에서 읽는다. */
+/** S-04 영업일 현황. 로그인 확인은 서버에서, 합계는 브라우저에서 읽는다. */
 export default async function ReportPage({ searchParams }: PageProps<"/staff/report">) {
   const { date } = await searchParams;
   const shown = typeof date === "string" ? parseDateParam(date) : null;
   // 로그인 뒤 보던 날짜로 돌아온다.
-  const { me } = await staffQuery<{ me: { role: Role; store: { name: string } } }>(
+  const { me } = await staffQuery<{ me: { role: Role } }>(
     shown ? `/staff/report?date=${shown}` : "/staff/report",
-    "query Me { me { role store { name } } }",
+    "query Me { me { role } }",
   );
 
   return (
     <>
-      <TopBar title={me.store.name} action={<LogoutButton />} />
+      <TopBar title="영업일 현황" action={<LogoutButton />} />
       <StaffNav role={me.role} />
       <ReportBoard role={me.role} />
     </>
