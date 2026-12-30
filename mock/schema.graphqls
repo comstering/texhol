@@ -23,6 +23,48 @@ type Mutation {
   addWalkInEntries(input: AddWalkInEntriesInput!): AddWalkInEntriesPayload!
   addRebuy(input: AddRebuyInput!): EntryPayload!
   setEntryOut(input: SetEntryOutInput!): EntryPayload!
+
+  updateBuyIn(input: UpdateBuyInInput!): EntryPayload!
+  deleteRebuy(input: DeleteRebuyInput!): EntryPayload!
+  cancelEntry(input: CancelEntryInput!): GameSessionPayload!
+  renameEntry(input: RenameEntryInput!): EntryPayload!
+  updateReservation(input: UpdateReservationInput!): GameSessionPayload!
+  cancelReservation(input: CancelReservationInput!): GameSessionPayload!
+  updateGameSessionStatus(input: UpdateGameSessionStatusInput!): GameSessionPayload!
+}
+
+input UpdateBuyInInput {
+  buyInId: ID!
+  paymentMethod: PaymentMethod!
+  amount: Int!
+}
+
+input DeleteRebuyInput {
+  buyInId: ID!
+}
+
+input CancelEntryInput {
+  entryId: ID!
+}
+
+input RenameEntryInput {
+  entryId: ID!
+  nickname: String!
+}
+
+input UpdateReservationInput {
+  reservationId: ID!
+  nickname: String!
+  arrivalTime: String
+}
+
+input CancelReservationInput {
+  reservationId: ID!
+}
+
+input UpdateGameSessionStatusInput {
+  gameSessionId: ID!
+  status: GameSessionStatus!
 }
 
 input AddReservationsInput {

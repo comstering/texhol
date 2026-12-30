@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { GameBoard } from "@/components/staff/game-board";
 import { staffQuery } from "@/lib/api/server";
+import type { Role } from "@/lib/domain";
 import { GAME_TABS } from "@/lib/staff/game";
 
 export const metadata: Metadata = {
@@ -15,11 +16,11 @@ export default async function GamePage({ params, searchParams }: PageProps<"/sta
   const shownTab = GAME_TABS.find((item) => item === tab);
   // 로그인 뒤 보던 탭으로 돌아온다.
   const path = `/staff/games/${encodeURIComponent(id)}${shownTab ? `?tab=${shownTab}` : ""}`;
-  const { me } = await staffQuery<{ me: { store: { name: string } } }>(
+  const { me } = await staffQuery<{ me: { role: Role; store: { name: string } } }>(
     path,
-    "query Me { me { store { name } } }",
+    "query Me { me { role store { name } } }",
   );
 
   // key: 게임을 바꾸면 검색어, 펼친 결제, 요청 키를 새로 시작한다.
-  return <GameBoard key={id} id={id} storeName={me.store.name} />;
+  return <GameBoard key={id} id={id} storeName={me.store.name} role={me.role} />;
 }

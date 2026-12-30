@@ -7,6 +7,8 @@ import {
   ArrowClockwise,
   ArrowUUpLeft,
   CardsThree,
+  CaretDown,
+  LockSimple,
   MagnifyingGlass,
   Plus,
   UserPlus,
@@ -20,12 +22,16 @@ import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Stats } from "@/components/ui/stats";
 import { StatusPill } from "@/components/ui/status-pill";
 import { TopBar } from "@/components/ui/top-bar";
+import { GAME_STATUS_LABEL, type Role } from "@/lib/domain";
 import { GAME_TABS, searchByNickname, type GameTab } from "@/lib/staff/game";
 import { useGameDesk } from "@/lib/staff/use-game-desk";
 import { AddGuests } from "./add-guests";
+import { EntrySheet } from "./entry-sheet";
 import { EntryList, PaymentTable, WaitingList } from "./game-panels";
 import { OfflineNotice } from "./offline-notice";
 import { PayPanel } from "./pay-panel";
+import { ReservationSheet } from "./reservation-sheet";
+import { StatusSheet } from "./status-sheet";
 
 const PAYMENT_FIELDS = "buyIn { count amount } rebuy { count amount } total { count amount }";
 const GAME = `
@@ -34,7 +40,7 @@ const GAME = `
       id round status game { name buyInAmount rebuyAmount rebuyLimit }
       waitingCount entryCount activeCount totalEntries
       reservations { id number nickname arrivalTime }
-      entries { id nickname status buyIns { id type paymentMethod amount } }
+      entries { id nickname status fromReservation buyIns { id type paymentMethod amount createdAt } }
       payments {
         cash { ${PAYMENT_FIELDS} }
         card { ${PAYMENT_FIELDS} }
@@ -50,7 +56,15 @@ const GAME = `
 const MISSING = new Set(["NOT_FOUND", "FORBIDDEN", "INVALID_INPUT"]);
 
 /** S-03 본문 */
-export function GameBoard({ id, storeName }: { id: string; storeName: string }) {
+export function GameBoard({
+  id,
+  storeName,
+  role,
+}: {
+  id: string;
+  storeName: string;
+  role: Role;
+}) {
   const variables = useMemo(() => ({ id }), [id]);
   const desk = useGameDesk(GAME, variables);
   const { data, failure, loadedAt, reload, retry, busy, panel } = desk;
@@ -100,6 +114,13 @@ export function GameBoard({ id, storeName }: { id: string; storeName: string }) 
 
   // 종료한 게임은 조회만 한다.
   const editable = session !== undefined && session.status !== "CLOSED";
+  const sheet = desk.sheet;
+  const sheetProps = {
+    saving: desk.correcting,
+    setSaving: desk.setCorrecting,
+    onClose: desk.closeSheet,
+    reload,
+  };
 
   function payPanel(kind: "checkin" | "rebuy", id: string, name: string, rebuys = 0) {
     if (!session || panel?.kind !== kind || panel.id !== id) return null;
@@ -147,13 +168,32 @@ export function GameBoard({ id, storeName }: { id: string; storeName: string }) 
         ) : null}
         <div className="mx-auto grid w-full max-w-310 grid-cols-1 gap-3 px-4 py-3">
           <OfflineNotice since={data && failure ? loadedAt : null} />
+          {session && !editable ? (
+            <p className="flex items-start gap-2 rounded-surface bg-surface-2 px-4 py-3 text-sm">
+              <LockSimple weight="bold" aria-hidden className="mt-0.5 size-4 flex-none" />
+              {role === "OWNER"
+                ? "종료한 게임이에요. 고치려면 게임 상태에서 다시 여세요."
+                : "종료한 게임이에요. 고치려면 점장이 다시 열어야 해요."}
+            </p>
+          ) : null}
           {session ? (
             <h2 className="sr-only">
               {session.game.name} {session.round}부
             </h2>
           ) : null}
           <div className="flex flex-wrap items-center gap-3">
-            {session ? <StatusPill status={session.status} /> : null}
+            {session ? (
+              <Button
+                aria-label={`게임 상태: ${GAME_STATUS_LABEL[session.status]}`}
+                aria-haspopup="dialog"
+                disabled={busy}
+                onClick={() => desk.openSheet({ kind: "status" })}
+                className="px-2.5"
+              >
+                <StatusPill status={session.status} />
+                <CaretDown weight="bold" aria-hidden />
+              </Button>
+            ) : null}
             <div className="order-last w-full tab:order-none tab:w-auto tab:flex-1">
               <Stats
                 items={[
@@ -218,6 +258,23 @@ export function GameBoard({ id, storeName }: { id: string; storeName: string }) 
             />
           ) : null}
 
+          {session ? (
+            <>
+              <EntrySheet
+                entry={(sheet?.kind === "entry" && session.entries.find((item) => item.id === sheet.id)) || null}
+                {...sheetProps}
+              />
+              <ReservationSheet
+                reservation={
+                  (sheet?.kind === "reservation" && session.reservations.find((item) => item.id === sheet.id)) ||
+                  null
+                }
+                {...sheetProps}
+              />
+              <StatusSheet open={sheet?.kind === "status"} session={session} role={role} {...sheetProps} />
+            </>
+          ) : null}
+
           {failedToLoad ? (
             <ErrorState
               action={
@@ -251,6 +308,8 @@ export function GameBoard({ id, storeName }: { id: string; storeName: string }) 
                     {entries.length > 0 ? (
                       <EntryList
                         entries={entries}
+                        onOpen={editable ? (entry) => desk.openSheet({ kind: "entry", id: entry.id }) : undefined}
+                        openDisabled={busy}
                         action={
                           editable
                             ? (entry) =>
@@ -302,6 +361,10 @@ export function GameBoard({ id, storeName }: { id: string; storeName: string }) 
                       {reservations.length > 0 ? (
                         <WaitingList
                           reservations={reservations}
+                          onOpen={
+                            editable ? (item) => desk.openSheet({ kind: "reservation", id: item.id }) : undefined
+                          }
+                          openDisabled={busy}
                           action={
                             editable
                               ? (item) => (

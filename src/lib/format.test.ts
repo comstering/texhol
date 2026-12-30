@@ -5,6 +5,7 @@ import {
   formatWon,
   MAX_AMOUNT_DIGITS,
   parseAmount,
+  formatTime,
   formatBusinessDate, formatMonthDay,
 } from "./format.ts";
 
@@ -45,4 +46,10 @@ test("영업일은 요일까지 보인다", () => {
 
 test("문장 안의 영업일은 월·일만 쓴다", () => {
   assert.equal(formatMonthDay("2026-12-30"), "12월 30일");
+});
+
+test("기록 시각은 서울 시각으로 보인다", () => {
+  assert.equal(formatTime("2026-12-30T20:12:00Z"), "05:12");
+  assert.equal(formatTime("2026-12-31T00:05:00+09:00"), "00:05");
+  assert.equal(formatTime(""), "");
 });

@@ -15,7 +15,7 @@ import { ApiError, isUnknownResult } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
 import { PAYMENT_LABEL, PAYMENT_METHODS, type PaymentMethod } from "@/lib/domain";
 import { formatWon } from "@/lib/format";
-import { SAVE_FAILED, SAVE_UNKNOWN } from "@/lib/messages";
+import { AMOUNT_BLANK, AMOUNT_OVER, SAVE_FAILED, SAVE_UNKNOWN } from "@/lib/messages";
 import {
   MAX_NICKNAMES,
   MAX_PAYMENT,
@@ -107,7 +107,10 @@ function GuestForm({
         ? "닉네임을 한 명 이상 적어 주세요."
         : list.length > MAX_NICKNAMES
           ? `한 번에 ${MAX_NICKNAMES}명까지 적을 수 있어요.`
-          : "";
+          : // 이 길이를 넘으면 서버가 요청 전체를 거절해 이유를 알 수 없다. 20자 초과는 서버가 하나씩 알려 준다.
+            list.some((name) => name.length > 200)
+            ? "20자를 넘는 닉네임이 있어요."
+            : "";
     setNamesError(problem);
     if (!problem) return list;
     namesRef.current?.focus();
@@ -123,6 +126,7 @@ function GuestForm({
     const key = JSON.stringify([field, input]);
     const clientRequestId = requestIds.current.get(key) ?? crypto.randomUUID();
     requestIds.current.set(key, clientRequestId);
+    toast.dismissAction();
     setBusy(true);
     setError("");
     try {
@@ -179,8 +183,8 @@ function GuestForm({
   }
 
   function walkIn(paymentMethod: PaymentMethod) {
-    if (amount === null) {
-      setAmountError("금액을 적어 주세요.");
+    if (amount === null || amount > MAX_PAYMENT) {
+      setAmountError(amount === null ? AMOUNT_BLANK : AMOUNT_OVER);
       return amountRef.current?.focus();
     }
     const nicknames = readNames();
@@ -236,7 +240,6 @@ function GuestForm({
           <MoneyInput
             ref={amountRef}
             value={amount}
-            max={MAX_PAYMENT}
             disabled={busy}
             // 금액 칸의 Enter가 '예약 추가'를 실행하지 않게 한다.
             onKeyDown={(event) => {

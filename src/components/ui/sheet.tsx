@@ -53,6 +53,12 @@ export function Sheet({
     if (open && busy) titleRef.current?.focus();
   }, [open, busy]);
 
+  // 시트 안에서 화면이 바뀌어 누른 버튼이 사라지면 제목으로 옮긴다.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (open && dialog?.open && !dialog.contains(document.activeElement)) titleRef.current?.focus();
+  }, [open, title]);
+
   const isOutside = (event: React.MouseEvent) => {
     const rect = dialogRef.current?.getBoundingClientRect();
     if (!rect || event.target !== dialogRef.current) return false;

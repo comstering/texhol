@@ -58,3 +58,16 @@ export function caretAfterDigits(formatted: string, digitsBefore: number): numbe
   }
   return formatted.length;
 }
+
+const TIME = new Intl.DateTimeFormat("ko-KR", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Asia/Seoul",
+});
+
+/** 서버의 시각 문자열을 서울 시각 "HH:mm"으로. 읽지 못하면 빈 값. */
+export function formatTime(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : TIME.format(date);
+}

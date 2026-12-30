@@ -1,8 +1,21 @@
 import type { BuyInKind, GameStatus, PaymentMethod } from "@/lib/domain";
 
-export type BuyIn = { id: string; type: BuyInKind; paymentMethod: PaymentMethod; amount: number };
+export type BuyIn = {
+  id: string;
+  type: BuyInKind;
+  paymentMethod: PaymentMethod;
+  amount: number;
+  createdAt: string;
+};
 export type Reservation = { id: string; number: number; nickname: string; arrivalTime: string | null };
-export type Entry = { id: string; nickname: string; status: "ALIVE" | "SIT_OUT"; buyIns: BuyIn[] };
+export type Entry = {
+  id: string;
+  nickname: string;
+  status: "ALIVE" | "SIT_OUT";
+  /** 참가를 취소하면 예약이 대기로 돌아간다. */
+  fromReservation: boolean;
+  buyIns: BuyIn[];
+};
 export type Tally = { count: number; amount: number };
 export type MethodSummary = { buyIn: Tally; rebuy: Tally; total: Tally };
 export type PaymentSummary = Record<"cash" | "card" | "points" | "total", MethodSummary>;
@@ -68,8 +81,9 @@ export function parseNicknames(input: string): string[] {
 
 /** 닉네임 가운데 하나라도 대기나 참가에 있는지 */
 export function hasAny(session: GameSessionData, nicknames: string[]): boolean {
-  const present = [...session.reservations, ...session.entries].map((item) => item.nickname);
-  return nicknames.some((nickname) => present.includes(nickname));
+  // 서버처럼 대소문자와 전각/반각 차이는 같은 닉네임이다.
+  const present = new Set([...session.reservations, ...session.entries].map((item) => fold(item.nickname)));
+  return nicknames.some((nickname) => present.has(fold(nickname)));
 }
 
 export type RejectedNickname = {
@@ -154,3 +168,26 @@ export function failureKind(code: string) {
   if (code === "INVALID_INPUT" || code === "FORBIDDEN" || code === "OFFLINE") return "rejected";
   return "unknown";
 }
+
+const GONE = new Set(["NOT_FOUND", "GAME_SESSION_CLOSED", "RESERVATION_NOT_WAITING", "INVALID_STATUS_CHANGE"]);
+
+/**
+ * 정정 저장이 실패했을 때의 갈래. applied는 다시 읽은 값에 바꾼 내용이 있는지(못 읽었으면 null).
+ * gone은 그사이 대상이 사라졌거나 게임이 끝난 것이다.
+ */
+export function correctionOutcome(code: string, unsure: boolean, applied: boolean | null) {
+  if (code === "DUPLICATE_NICKNAME") return "duplicate";
+  if (GONE.has(code)) return "gone";
+  if (!unsure) return "failed";
+  if (applied === null) return "unknown";
+  return applied ? "saved" : "failed";
+}
+
+/** 기록 순서대로 "바인", "리바이 1", "리바이 2" */
+export function buyInLabels(buyIns: BuyIn[]): string[] {
+  let rebuy = 0;
+  return buyIns.map((buyIn) => (buyIn.type === "INITIAL" ? "바인" : `리바이 ${(rebuy += 1)}`));
+}
+
+export const findBuyIn = (session: GameSessionData, id: string) =>
+  session.entries.flatMap((entry) => entry.buyIns).find((buyIn) => buyIn.id === id);

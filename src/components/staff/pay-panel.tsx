@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/field";
 import { MoneyInput } from "@/components/ui/money-input";
 import { PayButton, PayButtonRow } from "@/components/ui/payment";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/domain";
+import { AMOUNT_BLANK, AMOUNT_OVER } from "@/lib/messages";
 import { MAX_PAYMENT } from "@/lib/staff/game";
 
 /** O-1: 줄 안에 펼치는 결제. 대화상자가 아니고, 수단을 누르면 바로 저장한다. */
@@ -35,7 +36,7 @@ export function PayPanel({
   onClose: () => void;
 }) {
   const [amount, setAmount] = useState<number | null>(defaultAmount);
-  const [blank, setBlank] = useState(false);
+  const [amountError, setAmountError] = useState("");
   const [override, setOverride] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -61,11 +62,12 @@ export function PayPanel({
   // 펼친 줄 전체가 고정 탭·버튼에 가리지 않게 한다(줄의 scroll-margin).
   useEffect(() => {
     panelRef.current?.closest("li")?.scrollIntoView({ block: "nearest" });
-  }, [warn, error, blank]);
+  }, [warn, error, amountError]);
 
   function choose(method: PaymentMethod) {
-    if (amount === null) {
-      setBlank(true);
+    const problem = amount === null ? AMOUNT_BLANK : amount > MAX_PAYMENT ? AMOUNT_OVER : "";
+    if (amount === null || problem) {
+      setAmountError(problem);
       return inputRef.current?.focus();
     }
     onPay(method, amount, override);
@@ -86,15 +88,14 @@ export function PayPanel({
       >
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <Field label={`${kind} 금액`} error={blank ? "금액을 적어 주세요." : ""}>
+            <Field label={`${kind} 금액`} error={amountError}>
               <MoneyInput
                 ref={inputRef}
                 value={amount}
-                max={MAX_PAYMENT}
                 disabled={locked}
                 onChange={(value) => {
                   setAmount(value);
-                  setBlank(false);
+                  setAmountError("");
                 }}
               />
             </Field>

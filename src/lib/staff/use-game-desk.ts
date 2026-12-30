@@ -1,12 +1,12 @@
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/ui/toast";
 import { clientRequest } from "@/lib/api/client";
 import { ApiError, isUnknownResult } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
 import { PAYMENT_LABEL, type PaymentMethod } from "@/lib/domain";
 import { formatWon } from "@/lib/format";
-import { SAVE_FAILED, SAVE_UNKNOWN } from "@/lib/messages";
+import { CHANGED, SAVE_FAILED, SAVE_UNKNOWN } from "@/lib/messages";
 import { useMounted } from "@/lib/use-mounted";
 import {
   canPay,
@@ -20,7 +20,6 @@ import {
 } from "./game";
 import { useStaffData } from "./use-staff-data";
 
-const CHANGED = "다른 기기에서 바뀌었어요";
 const PAY_FAILED = "저장하지 못했어요. 연결을 확인하고 수단을 다시 눌러 주세요.";
 const CONFLICT = "앞서 누른 결제가 저장돼 있어요. 기록을 확인해 주세요.";
 
@@ -47,8 +46,17 @@ const SET_OUT = `
   }
 `;
 
+export type SheetTarget = { kind: "entry" | "reservation"; id: string } | { kind: "status" };
+
+/** 시트가 가리키는 것이 아직 있고 고칠 수 있는지. 상태 시트는 바뀐 상태를 그대로 보인다. */
+function stillOpen(sheet: SheetTarget, session: GameData["gameSession"]) {
+  if (sheet.kind === "status") return true;
+  const list = sheet.kind === "entry" ? session.entries : session.reservations;
+  return session.status !== "CLOSED" && list.some((item) => item.id === sheet.id);
+}
+
 /**
- * 게임 화면의 조회와 줄에서 하는 동작(참가 등록·리바이·복귀), 손님 추가 시트의 열림.
+ * 게임 화면의 조회와 줄에서 하는 동작(참가 등록·리바이·복귀), 손님 추가·정정 시트의 열림.
  * 낙관적 갱신은 하지 않고 성공한 뒤 다시 읽는다.
  */
 export function useGameDesk(query: string, variables: { id: string }) {
@@ -61,6 +69,9 @@ export function useGameDesk(query: string, variables: { id: string }) {
   const [limitHit, setLimitHit] = useState(false);
   const [returning, setReturning] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  /** 열린 정정·상태 시트 */
+  const [sheet, setSheet] = useState<SheetTarget | null>(null);
+  const [correcting, setCorrecting] = useState(false);
   // 요청 키는 결과가 확인될 때까지 대상마다 하나다. 같은 키로 다시 보내면 서버가 한 번만 저장하고,
   // 수단이나 금액이 다르면 REQUEST_ID_CONFLICT로 알려 준다.
   const requestIds = useRef(new Map<string, string>());
@@ -89,13 +100,21 @@ export function useGameDesk(query: string, variables: { id: string }) {
       const found = attempts.find((attempt) => isRecorded(attempt, gameSession));
       if (!found) continue;
       forget(key);
-      toast.show({ text: recorded(found) });
+      const entryId =
+        found.kind === "rebuy"
+          ? found.id
+          : gameSession.entries.find((item) => item.nickname === found.nickname)?.id;
+      toast.show(withCorrect(recorded(found), entryId));
       if (open && targetKey(open) === key) {
         closePanel();
         open = null;
       }
     }
-    if (saving) return;
+    if (saving || correcting) return;
+    if (sheet && !stillOpen(sheet, gameSession)) {
+      setSheet(null);
+      toast.show({ text: CHANGED });
+    }
     if (open && !canPay(open, gameSession)) {
       forget(targetKey(open));
       closePanel();
@@ -109,7 +128,25 @@ export function useGameDesk(query: string, variables: { id: string }) {
 
   const staff = useStaffData<GameData>({ query, variables, onData: reconcile });
   const { reload } = staff;
-  const busy = saving || returning !== null;
+  const busy = saving || returning !== null || correcting;
+
+  // 화면을 벗어나면 "정정"이 달린 알림은 쓸 수 없다.
+  const { dismissAction } = toast;
+  useEffect(() => dismissAction, [dismissAction]);
+
+  /** 알림의 [정정]에서도 부른다. */
+  const withCorrect = (text: string, entryId: string | undefined) => ({
+    text,
+    action: entryId
+      ? { label: "정정", onClick: () => openSheet({ kind: "entry", id: entryId }) }
+      : undefined,
+  });
+
+  /** 시트를 열면 펼친 결제 줄은 닫는다. */
+  function openSheet(target: SheetTarget) {
+    closePanel();
+    setSheet(target);
+  }
 
   function toLogin() {
     router.replace(loginHref(`${window.location.pathname}${window.location.search}`));
@@ -144,25 +181,32 @@ export function useGameDesk(query: string, variables: { id: string }) {
     requestIds.current.set(key, clientRequestId);
 
     // 새 값을 읽은 뒤에 닫는다. 표시가 찍힌 줄(또는 빠진 줄)에서 초점이 이어진다.
-    const settle = async (text: string) => {
+    const settle = async (text: string, entryId?: string) => {
       forget(key);
-      toast.show({ text });
+      toast.show(withCorrect(text, entryId));
       if (!mounted.current) return;
       await reload();
       if (mounted.current) closePanel();
     };
 
+    /** 결제가 들어간 참가. 참가 등록은 읽은 값에서 닉네임으로 찾는다. */
+    const entryOf = (session: GameData["gameSession"]) =>
+      kind === "rebuy" ? id : session.entries.find((item) => item.nickname === nickname)?.id;
+
+    dismissAction();
     paying.current = key;
     setSaving(true);
     setError("");
     try {
-      await clientRequest(kind === "checkin" ? CHECK_IN : REBUY, {
+      const data = await clientRequest<{
+        checkInReservation?: { entry: { id: string } };
+      }>(kind === "checkin" ? CHECK_IN : REBUY, {
         input:
           kind === "checkin"
             ? { clientRequestId, reservationId: id, paymentMethod: method, amount }
             : { clientRequestId, entryId: id, paymentMethod: method, amount, allowOverLimit },
       });
-      await settle(describe(attempt));
+      await settle(describe(attempt), data.checkInReservation?.entry.id ?? id);
     } catch (cause) {
       // 화면을 벗어났으면 결과만 알린다.
       const unsure = isUnknownResult(cause);
@@ -184,7 +228,7 @@ export function useGameDesk(query: string, variables: { id: string }) {
         const found = unknown.current
           .get(key)
           ?.find((item) => latest && isRecorded(item, latest.gameSession));
-        return await settle(found ? recorded(found) : CONFLICT);
+        return await settle(found ? recorded(found) : CONFLICT, latest ? entryOf(latest.gameSession) : undefined);
       }
       if (failure === "stale") {
         forget(key);
@@ -195,15 +239,17 @@ export function useGameDesk(query: string, variables: { id: string }) {
       if (code === "FORBIDDEN") {
         toast.show({ text: `${describe(attempt)}을 저장하지 못했어요`, tone: "alert" });
       }
+      // 앞서 결과를 모른 시도가 있으면, 이번이 거절돼도 "저장하지 못했어요"라고 할 수 없다.
+      const earlier = unknown.current.has(key);
       if (failure === "unknown") {
         const attempts = [...(unknown.current.get(key) ?? []), attempt];
         unknown.current.set(key, attempts);
         // 저장됐는데 응답만 잃었을 수 있다.
         const found = attempts.find((item) => latest && isRecorded(item, latest.gameSession));
-        if (found) return await settle(recorded(found));
+        if (found && latest) return await settle(recorded(found), entryOf(latest.gameSession));
       }
       // 다시 읽지도 못했으면 저장됐는지 모른다.
-      setError(unsure && !latest ? SAVE_UNKNOWN : PAY_FAILED);
+      setError((unsure ? !latest : earlier) ? SAVE_UNKNOWN : PAY_FAILED);
     } finally {
       paying.current = null;
       if (mounted.current) setSaving(false);
@@ -212,6 +258,7 @@ export function useGameDesk(query: string, variables: { id: string }) {
 
   async function comeBack(entry: Entry) {
     if (busy) return;
+    dismissAction();
     setReturning(entry.id);
     try {
       await clientRequest(SET_OUT, { input: { entryId: entry.id, out: false } });
@@ -246,6 +293,11 @@ export function useGameDesk(query: string, variables: { id: string }) {
     returning,
     adding,
     setAdding,
+    sheet,
+    openSheet,
+    closeSheet: () => setSheet(null),
+    correcting,
+    setCorrecting,
     openPanel,
     closePanel,
     pay,
