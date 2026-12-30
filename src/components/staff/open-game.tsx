@@ -13,7 +13,12 @@ import { loginHref } from "@/lib/auth";
 import type { Role } from "@/lib/domain";
 import { formatWon } from "@/lib/format";
 import { SAVE_FAILED } from "@/lib/messages";
-import type { OpenableGame, TodayData } from "@/lib/staff/today";
+import {
+  settledOpenAttempts,
+  type OpenableGame,
+  type OpenAttempt,
+  type TodayData,
+} from "@/lib/staff/today";
 import { useMounted } from "@/lib/use-mounted";
 
 const OPEN = `
@@ -46,8 +51,24 @@ export function OpenGame({
   // 키는 "영업일·게임·버튼에 보인 부"마다 하나다. 그 부를 열려는 요청은 다시 눌러도 같은 키라
   // 두 번 열리지 않고, 목록이 다시 읽혀 다음 부가 보이면 새 키가 된다. 시트를 닫아도 남긴다.
   const requestIds = useRef(new Map<string, string>());
+  // 결과를 모르는 시도. 화면은 뒤에서 다시 읽히므로 나중에 확인될 수 있다.
+  const [unknown, setUnknown] = useState<OpenAttempt[]>([]);
+  const settled = settledOpenAttempts(unknown, today);
+  const settledMessage = [...new Set(settled.map((item) => item.message))].join(" ");
+
+  /** 확인된 결과를 알렸으면 잊는다. */
+  function forgetSettled() {
+    setUnknown((list) => list.filter((item) => settledOpenAttempts([item], today).length === 0));
+  }
 
   async function openSession(game: OpenableGame) {
+    // 앞 시도가 저장된 것으로 확인됐으면 보내지 않는다. 눌린 버튼은 이미 다음 부일 수 있다.
+    const done = settled.find((item) => item.gameId === null || item.gameId === game.id);
+    if (done) {
+      forgetSettled();
+      return finish(done.message);
+    }
+
     const startTime = times.current.get(game.id)?.value ?? "";
     setError("");
     setEmptyTimeId(startTime ? null : game.id);
@@ -64,6 +85,7 @@ export function OpenGame({
       const { gameSession } = openGameSession;
       const text = `${gameSession.game.name} ${gameSession.round}부를 열었어요`;
       if (!mounted.current) return toast.show({ text });
+      setUnknown((list) => list.filter((item) => item.gameId !== game.id));
       finish(text);
     } catch (cause) {
       if (!mounted.current) return toast.show({ text: SAVE_FAILED, tone: "alert" });
@@ -73,12 +95,11 @@ export function OpenGame({
       // 저장됐는데 응답만 잃었을 수 있다. 다시 읽어 확인한다.
       const latest = await reload();
       if (!mounted.current) return;
-      // 그 사이 06:00이 지났으면 새 영업일에 또 열지 않게 목록을 보게 한다.
-      if (latest && latest.businessDay.date !== date) {
-        return finish("영업일이 바뀌었어요. 목록을 확인해 주세요");
-      }
-      const round = latest?.games.find((item) => item.id === game.id)?.nextRound ?? 0;
-      if (round > game.nextRound) return finish(`${game.name} ${game.nextRound}부가 열려 있어요`);
+      const attempt = { date, gameId: game.id, name: game.name, round: game.nextRound };
+      // 그 사이 06:00이 지났거나 열려 있으면 목록을 보게 한다.
+      const [outcome] = settledOpenAttempts([attempt], latest);
+      if (outcome) return finish(outcome.message);
+      setUnknown((list) => [...list.filter((item) => item.gameId !== game.id), attempt]);
       setError(SAVE_FAILED);
     } finally {
       if (mounted.current) setPendingId(null);
@@ -88,10 +109,19 @@ export function OpenGame({
   function finish(text: string) {
     toast.show({ text });
     setOpen(false);
+    setError("");
     void reload();
   }
 
+  /** 시트를 열거나 닫을 때, 그 사이 확인된 결과를 알린다. */
+  function announceSettled() {
+    if (!settledMessage) return;
+    toast.show({ text: settledMessage });
+    forgetSettled();
+  }
+
   function close() {
+    announceSettled();
     setOpen(false);
     setError("");
     setEmptyTimeId(null);
@@ -101,7 +131,15 @@ export function OpenGame({
 
   return (
     <>
-      <Button variant="primary" disabled={!today} onClick={() => setOpen(true)}>
+      <Button
+        variant="primary"
+        disabled={!today}
+        onClick={() => {
+          announceSettled();
+          setError("");
+          setOpen(true);
+        }}
+      >
         <Plus weight="bold" aria-hidden />
         게임 열기
       </Button>
@@ -166,7 +204,7 @@ export function OpenGame({
           </ul>
         )}
         <p role="alert" className="mt-3 text-sm font-semibold text-danger empty:sr-only">
-          {error}
+          {settledMessage || error}
         </p>
       </Sheet>
     </>

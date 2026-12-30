@@ -20,6 +20,17 @@ export function formatBusinessDate(date: string): string {
   return businessDate.format(new Date(`${date}T00:00:00Z`));
 }
 
+const monthDay = new Intl.DateTimeFormat("ko-KR", {
+  month: "long",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
+/** 문장 안에 쓰는 영업일 "YYYY-MM-DD" → "12월 31일" */
+export function formatMonthDay(date: string): string {
+  return monthDay.format(new Date(`${date}T00:00:00Z`));
+}
+
 /** 금액 입력의 최대 자릿수. GraphQL Int(32비트)를 넘지 않게 한다. */
 export const MAX_AMOUNT_DIGITS = 9;
 

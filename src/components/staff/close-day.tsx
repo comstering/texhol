@@ -8,8 +8,14 @@ import { useToast } from "@/components/ui/toast";
 import { clientRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
+import { formatMonthDay } from "@/lib/format";
 import { SAVE_FAILED } from "@/lib/messages";
-import { closeSummary, type TodayData } from "@/lib/staff/today";
+import {
+  closeSummary,
+  leftBehind,
+  type CloseTarget,
+  type TodayData,
+} from "@/lib/staff/today";
 import { useMounted } from "@/lib/use-mounted";
 
 const CLOSE = `
@@ -17,8 +23,6 @@ const CLOSE = `
     closeBusinessDay(input: $input) { date }
   }
 `;
-
-type Target = { date: string; games: number; reservations: number };
 
 /**
  * 영업 마감. 남은 게임이 없으면 버튼만 숨긴다(확인창은 응답을 기다리는 동안 남아야 한다).
@@ -29,7 +33,7 @@ export function CloseDay({
   reservations,
   focusId,
   reload,
-}: Target & {
+}: CloseTarget & {
   /** 버튼이 사라질 때 초점을 받을 요소 */
   focusId: string;
   reload: () => Promise<TodayData | null>;
@@ -38,12 +42,23 @@ export function CloseDay({
   const toast = useToast();
   const mounted = useMounted();
   // 확인창이 가리키는 영업일. 누른 순간에 고정해 06:00을 넘겨도 그날을 마감한다(AC-172).
-  const [target, setTarget] = useState<Target | null>(null);
+  const [target, setTarget] = useState<CloseTarget | null>(null);
   const [checking, setChecking] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [focusRequest, setFocusRequest] = useState(0);
   const attempt = useRef(0);
+  // 마지막으로 본 영업일의 값과, 06:00이 지나 화면에서 밀려난 영업일
+  const [seen, setSeen] = useState<CloseTarget>({ date, games, reservations });
+  const [left, setLeft] = useState<CloseTarget | null>(null);
+  // 읽은 값이 바뀌면 렌더 중에 맞춘다. 읽기 전(date가 빈 값)은 건너뛴다.
+  const read = `${date}|${games}|${reservations}`;
+  const [lastRead, setLastRead] = useState(read);
+  if (date && read !== lastRead) {
+    setLastRead(read);
+    setLeft(leftBehind(seen, date, left));
+    setSeen({ date, games, reservations });
+  }
 
   // 대화상자가 연 버튼에 초점을 돌려준 뒤에 실행된다(자식 effect가 먼저다).
   useEffect(() => {
@@ -59,9 +74,11 @@ export function CloseDay({
 
   function dismiss() {
     attempt.current += 1;
+    // 연 버튼이 사라졌으면 제목으로 초점을 옮긴다.
+    const buttonGone = target?.date === date ? games === 0 : left?.date !== target?.date;
     setTarget(null);
     setChecking(false);
-    if (games === 0) setFocusRequest((count) => count + 1);
+    if (buttonGone) setFocusRequest((count) => count + 1);
   }
 
   function finish(text: string) {
@@ -72,15 +89,14 @@ export function CloseDay({
     void reload();
   }
 
-  async function openDialog() {
-    const current = ++attempt.current;
-    const shown = { date, games, reservations };
+  async function openDialog(shown: CloseTarget) {
+    const request = ++attempt.current;
     setTarget(shown);
     setError("");
     setChecking(true);
     // 다른 기기에서 바뀐 수를 읽은 뒤에 확정할 수 있다.
     const latest = await readRemaining(shown.date);
-    if (!mounted.current || attempt.current !== current) return;
+    if (!mounted.current || attempt.current !== request) return;
     setChecking(false);
     if (!latest) return;
     if (latest.games === 0) return finish("이미 영업을 마감했어요");
@@ -94,6 +110,11 @@ export function CloseDay({
     try {
       await clientRequest(CLOSE, { input: { date: target.date } });
       if (!mounted.current) return toast.show({ text: "영업을 마감했어요" });
+      // 마감한 날은 곧바로 06:00이 지나도 다시 남기지 않는다.
+      setSeen((value) =>
+        value.date === target.date ? { ...value, games: 0, reservations: 0 } : value,
+      );
+      setLeft((value) => (value?.date === target.date ? null : value));
       finish("영업을 마감했어요");
     } catch (cause) {
       if (!mounted.current) return toast.show({ text: SAVE_FAILED, tone: "alert" });
@@ -112,17 +133,29 @@ export function CloseDay({
 
   return (
     <>
+      {/* 주 행동과 떨어뜨린다. */}
+      {left ? (
+        <div className="mt-10 grid gap-2">
+          <p className="text-sm font-semibold">
+            {formatMonthDay(left.date)} 영업을 아직 마감하지 않았다면 눌러 주세요.
+          </p>
+          <Button wide className="tab:w-auto tab:justify-self-start" onClick={() => openDialog(left)}>
+            {formatMonthDay(left.date)} 영업 마감
+          </Button>
+        </div>
+      ) : null}
       {games > 0 ? (
-        // 주 행동과 떨어뜨린다.
-        <div className="mt-10">
-          <Button wide className="tab:w-auto" onClick={openDialog}>
-            영업 마감
+        <div className={left ? "mt-3" : "mt-10"}>
+          <Button wide className="tab:w-auto" onClick={() => openDialog({ date, games, reservations })}>
+            {/* 지난 영업일 버튼과 함께 있으면 어느 날인지 적는다. */}
+            {left ? `${formatMonthDay(date)} 영업 마감` : "영업 마감"}
           </Button>
         </div>
       ) : null}
       <ConfirmDialog
         open={target !== null}
-        title="오늘 영업을 마감할까요?"
+        // "오늘"이라고 쓰지 않는다. 06:00이 지나면 어느 날인지 헷갈린다.
+        title={target ? `${formatMonthDay(target.date)} 영업을 마감할까요?` : ""}
         confirmLabel="영업 마감"
         onConfirm={close}
         onClose={dismiss}

@@ -39,10 +39,28 @@ const opened = new Map();
 const nextRound = (gameId) =>
   Math.max(0, ...sessionsOf(businessDate()).filter((item) => item.gameId === gameId).map((item) => item.round)) + 1;
 const gameOf = (type) => ({ ...type, nextRound: () => nextRound(type.id) });
+/** 수단별 바인·리바이 건수와 금액 */
+const paymentsOf = (entries) => {
+  const buyIns = entries.flatMap((entry) => entry.buyIns);
+  const tally = (list) => ({ count: list.length, amount: list.reduce((sum, item) => sum + item.amount, 0) });
+  const summary = (list) => ({
+    buyIn: tally(list.filter((item) => item.type === "INITIAL")),
+    rebuy: tally(list.filter((item) => item.type === "RE_BUY")),
+    total: tally(list),
+  });
+  const of = (method) => summary(buyIns.filter((item) => item.paymentMethod === method));
+  return { cash: of("CASH"), card: of("CARD"), points: of("POINTS"), total: summary(buyIns) };
+};
 const sessionOf = (item) => ({
   ...item,
   businessDate: item.date,
   game: gameOf(gameTypes.find((type) => type.id === item.gameId)),
+  waitingCount: item.reservations.length,
+  entryCount: item.entries.length,
+  activeCount: item.entries.filter((entry) => entry.status === "ALIVE").length,
+  totalEntries: item.entries.reduce((sum, entry) => sum + entry.buyIns.length, 0),
+  entries: item.entries.map((entry) => ({ ...entry, rebuyCount: entry.buyIns.length - 1 })),
+  payments: paymentsOf(item.entries),
 });
 const sessionsOf = (date) => gameSessions.filter((item) => item.date === date);
 /** 시작 시간순(06:00 기준), 종료는 뒤 */
@@ -70,9 +88,8 @@ const rootValue = {
         round: nextRound(type.id),
         startTime: input.startTime,
         status: "RECRUITING",
-        waitingCount: 0,
-        entryCount: 0,
-        activeCount: 0,
+        reservations: [],
+        entries: [],
       };
       gameSessions.push(item);
       opened.set(input.clientRequestId, { item, payload });
@@ -82,8 +99,14 @@ const rootValue = {
   closeBusinessDay: ({ input }, context) => {
     signedIn(context);
     if (input.date > businessDate()) fail("INVALID_INPUT");
-    for (const item of sessionsOf(input.date)) Object.assign(item, { status: "CLOSED", waitingCount: 0, activeCount: 0 });
+    for (const item of sessionsOf(input.date)) Object.assign(item, { status: "CLOSED", reservations: [] });
     return dayOf(input.date);
+  },
+  gameSession: ({ id }, context) => {
+    const account = signedIn(context);
+    const item = gameSessions.find((session) => session.id === id) ?? fail("NOT_FOUND");
+    if (account.role === "STAFF" && item.date !== businessDate()) fail("FORBIDDEN");
+    return sessionOf(item);
   },
   me: (_, context) => signedIn(context),
   businessDay: (_, context) => signedIn(context) && today(),

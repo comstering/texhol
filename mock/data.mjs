@@ -65,24 +65,64 @@ export const accounts = [
 
 /** 스태프 화면의 예시 게임 종류. 메모리에서 바뀌며 공개 화면의 데이터와는 따로다. */
 export const gameTypes = [
-  { id: "1", name: "몬스터", startTime: "19:00", buyInAmount: 50000, active: true },
-  { id: "2", name: "데일리", startTime: "21:00", buyInAmount: 30000, active: true },
-  { id: "3", name: "주말 딥스택 스페셜 토너먼트", startTime: "14:00", buyInAmount: 100000, active: true },
+  { id: "1", name: "몬스터", startTime: "19:00", buyInAmount: 50000, rebuyAmount: 50000, rebuyLimit: 3, active: true },
+  { id: "2", name: "데일리", startTime: "21:00", buyInAmount: 30000, rebuyAmount: 30000, rebuyLimit: null, active: true },
+  { id: "3", name: "주말 딥스택 스페셜 토너먼트", startTime: "14:00", buyInAmount: 100000, rebuyAmount: 100000, rebuyLimit: 0, active: true },
 ];
 
-const session = (id, gameId, round, startTime, status, waitingCount, entryCount, activeCount) => ({
-  id,
-  gameId,
-  round,
-  startTime,
-  status,
-  waitingCount,
-  entryCount,
-  activeCount,
-});
+const NICKNAMES = [
+  "민트초코", "상어곰", "리버러버", "올인요정", "콜러", "밤토리", "감자", "버블", "포켓에이스",
+  "가나다라마바사아자차카타파하긴닉네임", "청포도", "너구리",
+];
+const METHODS = ["CARD", "CASH", "POINTS"];
+
+/** 참가자 count명. 앞 alive명만 참가 중이고, 세 번째마다 리바이가 있다. 최신 등록이 앞. */
+function entries(sessionId, count, alive, amount) {
+  return Array.from({ length: count }, (_, index) => {
+    const id = `${sessionId}-e${index + 1}`;
+    const createdAt = `2026-01-01T${String(10 + index).padStart(2, "0")}:00:00`;
+    const buyIn = (order, type, method) => ({ id: `${id}-b${order}`, type, paymentMethod: method, amount, createdAt });
+    const rebuys = index % 3 === 0 ? (index === 0 ? 2 : 1) : 0;
+    return {
+      id,
+      nickname: NICKNAMES[index % NICKNAMES.length],
+      status: index < alive ? "ALIVE" : "SIT_OUT",
+      fromReservation: false,
+      buyIns: [
+        buyIn(0, "INITIAL", METHODS[index % 3]),
+        ...Array.from({ length: rebuys }, (_, n) => buyIn(n + 1, "RE_BUY", METHODS[(index + n + 1) % 3])),
+      ],
+      createdAt,
+    };
+  }).reverse();
+}
+
+const waiting = (sessionId, list) =>
+  list.map(([nickname, arrivalTime], index) => ({
+    id: `${sessionId}-r${index + 1}`,
+    number: index + 1,
+    nickname,
+    arrivalTime,
+  }));
 
 export const todaySessions = () => [
-  session("101", "1", 2, "21:00", "RECRUITING", 4, 3, 3),
-  session("102", "3", 1, "22:30", "EARLY_CLOSE", 2, 12, 9),
-  session("100", "1", 1, "19:00", "CLOSED", 0, 8, 0),
+  {
+    id: "101",
+    gameId: "1",
+    round: 2,
+    startTime: "21:00",
+    status: "RECRUITING",
+    reservations: waiting("101", [["하늘고래", "20:30"], ["블러프장인", null], ["세븐듀스", "21:15"], ["월요병", null]]),
+    entries: entries("101", 3, 3, 50000),
+  },
+  {
+    id: "102",
+    gameId: "3",
+    round: 1,
+    startTime: "22:30",
+    status: "EARLY_CLOSE",
+    reservations: waiting("102", [["야근요정", "23:00"], ["치즈볼", null]]),
+    entries: entries("102", 12, 9, 100000),
+  },
+  { id: "100", gameId: "1", round: 1, startTime: "19:00", status: "CLOSED", reservations: [], entries: entries("100", 8, 0, 50000) },
 ];
