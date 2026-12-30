@@ -5,7 +5,7 @@ import {
   formatWon,
   MAX_AMOUNT_DIGITS,
   parseAmount,
-  formatBusinessDate,
+  formatBusinessDate, formatMonthDay,
 } from "./format.ts";
 
 test("빈 칸은 0이 아니라 null이다", () => {
@@ -41,4 +41,8 @@ test("커서는 같은 숫자 뒤에 남는다", () => {
 
 test("영업일은 요일까지 보인다", () => {
   assert.equal(formatBusinessDate("2026-12-31"), "12월 31일 (목)");
+});
+
+test("문장 안의 영업일은 월·일만 쓴다", () => {
+  assert.equal(formatMonthDay("2026-12-30"), "12월 30일");
 });

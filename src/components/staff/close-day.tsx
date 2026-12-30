@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/toast";
 import { clientRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
+import { formatMonthDay } from "@/lib/format";
 import { SAVE_FAILED } from "@/lib/messages";
 import { closeSummary, type TodayData } from "@/lib/staff/today";
 import { useMounted } from "@/lib/use-mounted";
@@ -122,7 +123,8 @@ export function CloseDay({
       ) : null}
       <ConfirmDialog
         open={target !== null}
-        title="오늘 영업을 마감할까요?"
+        // "오늘"이라고 쓰지 않는다. 06:00이 지나면 어느 날인지 헷갈린다.
+        title={target ? `${formatMonthDay(target.date)} 영업을 마감할까요?` : ""}
         confirmLabel="영업 마감"
         onConfirm={close}
         onClose={dismiss}

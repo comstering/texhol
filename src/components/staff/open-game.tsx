@@ -75,7 +75,7 @@ export function OpenGame({
       if (!mounted.current) return;
       // 그 사이 06:00이 지났으면 새 영업일에 또 열지 않게 목록을 보게 한다.
       if (latest && latest.businessDay.date !== date) {
-        return finish("영업일이 바뀌었어요. 목록을 확인해 주세요");
+        return finish("영업일이 바뀌었어요. 목록을 확인해 주세요.");
       }
       const round = latest?.games.find((item) => item.id === game.id)?.nextRound ?? 0;
       if (round > game.nextRound) return finish(`${game.name} ${game.nextRound}부가 열려 있어요`);
