@@ -15,10 +15,13 @@ export function MoneyInput({
   onChange,
   ref,
   className = "",
+  max,
   ...props
-}: Omit<React.ComponentProps<"input">, "value" | "onChange" | "id" | "type"> & {
+}: Omit<React.ComponentProps<"input">, "value" | "onChange" | "id" | "type" | "max"> & {
   value: number | null;
   onChange: (value: number | null) => void;
+  /** 넘는 입력은 받지 않는다. */
+  max?: number;
 }) {
   const control = useFieldControl();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -53,7 +56,7 @@ export function MoneyInput({
           const digitsBefore = countDigits(raw.slice(0, selectionStart ?? raw.length));
           const next = parseAmount(raw);
           rerender();
-          if (next === undefined) {
+          if (next === undefined || (max !== undefined && next !== null && next > max)) {
             // 자릿수를 넘으면 이전 값을 두고 커서도 입력 전 자리로 돌린다.
             digitsBeforeCaret.current = digitsBefore - (countDigits(raw) - countDigits(text));
             return;

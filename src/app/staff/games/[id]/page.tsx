@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import { LogoutButton } from "@/components/auth/logout-button";
 import { GameBoard } from "@/components/staff/game-board";
-import { TopBar } from "@/components/ui/top-bar";
 import { staffQuery } from "@/lib/api/server";
 import { GAME_TABS } from "@/lib/staff/game";
 
@@ -22,15 +20,6 @@ export default async function GamePage({ params, searchParams }: PageProps<"/sta
     "query Me { me { store { name } } }",
   );
 
-  return (
-    <>
-      <TopBar
-        title={me.store.name}
-        back={{ href: "/staff", label: "오늘 운영으로" }}
-        action={<LogoutButton />}
-      />
-      {/* key: 게임을 바꾸면 검색어와 읽은 값을 새로 시작한다. */}
-      <GameBoard key={id} id={id} />
-    </>
-  );
+  // key: 게임을 바꾸면 검색어, 펼친 결제, 요청 키를 새로 시작한다.
+  return <GameBoard key={id} id={id} storeName={me.store.name} />;
 }

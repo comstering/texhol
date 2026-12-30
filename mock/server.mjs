@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { buildSchema, graphql, GraphQLError } from "graphql";
 import { accounts, gameTypes, mockPassword, stores, todaySessions } from "./data.mjs";
+import { entryResolvers } from "./entries.mjs";
 
 const port = Number(process.env.MOCK_PORT ?? 4000);
 /** 느린 서버를 흉내 낸다(로딩 표시 확인용). */
@@ -72,6 +73,7 @@ const dayOf = (date) => ({ date, gameSessions: () => sortedSessions(date) });
 const today = () => dayOf(businessDate());
 
 const rootValue = {
+  ...entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, fail, businessDate }),
   games: (_, context) => signedIn(context) && gameTypes.filter((type) => type.active).map(gameOf),
   openGameSession: ({ input }, context) => {
     signedIn(context);

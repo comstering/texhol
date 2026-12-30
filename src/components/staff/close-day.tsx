@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { clientRequest } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/graphql";
+import { ApiError, isUnknownResult } from "@/lib/api/graphql";
 import { loginHref } from "@/lib/auth";
 import { formatMonthDay } from "@/lib/format";
-import { SAVE_FAILED } from "@/lib/messages";
+import { SAVE_FAILED, SAVE_UNKNOWN } from "@/lib/messages";
 import {
   closeSummary,
   leftBehind,
@@ -74,11 +74,12 @@ export function CloseDay({
 
   function dismiss() {
     attempt.current += 1;
-    // 연 버튼이 사라졌으면 제목으로 초점을 옮긴다.
-    const buttonGone = target?.date === date ? games === 0 : left?.date !== target?.date;
     setTarget(null);
     setChecking(false);
-    if (buttonGone) setFocusRequest((count) => count + 1);
+    // 연 버튼이 사라졌으면 대화상자가 초점을 돌려줄 곳이 없다. 제목으로 옮긴다.
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) document.getElementById(focusId)?.focus();
+    });
   }
 
   function finish(text: string) {
@@ -117,15 +118,16 @@ export function CloseDay({
       setLeft((value) => (value?.date === target.date ? null : value));
       finish("영업을 마감했어요");
     } catch (cause) {
-      if (!mounted.current) return toast.show({ text: SAVE_FAILED, tone: "alert" });
+      const failureText = isUnknownResult(cause) ? SAVE_UNKNOWN : SAVE_FAILED;
+      if (!mounted.current) return toast.show({ text: failureText, tone: "alert" });
       if (cause instanceof ApiError && cause.code === "UNAUTHENTICATED") {
         return router.replace(loginHref("/staff"));
       }
       // 저장됐는데 응답만 잃었을 수 있다.
       const latest = await readRemaining(target.date);
-      if (!mounted.current) return;
+      if (!mounted.current) return toast.show({ text: failureText, tone: "alert" });
       if (latest?.games === 0) return finish("영업을 마감했어요");
-      setError(SAVE_FAILED);
+      setError(latest ? SAVE_FAILED : failureText);
     } finally {
       if (mounted.current) setPending(false);
     }
