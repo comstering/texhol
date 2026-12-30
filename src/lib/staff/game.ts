@@ -86,17 +86,56 @@ export function canPay(target: PayTarget, session: GameSessionData): boolean {
     : session.entries.some((item) => item.id === target.id && item.status === "ALIVE");
 }
 
-/** 응답을 받지 못해 결과를 모르는 결제. before는 누를 때의 결제 기록 수다. */
-export type PayAttempt = PayTarget & { nickname: string; before: number; message: string };
+/** 결제 요청 키는 대상마다 하나다. 수단이나 금액을 바꿔 눌러도 같아야 두 번 저장되지 않는다. */
+export const targetKey = ({ kind, id }: PayTarget) => `${kind}|${id}`;
 
-/** 나중에 읽은 값에 그 결제가 들어 있는지 */
-export function isSaved(attempt: PayAttempt, session: GameSessionData): boolean {
-  if (attempt.kind === "checkin") {
-    return (
-      !session.reservations.some((item) => item.id === attempt.id) &&
-      session.entries.some((item) => item.nickname === attempt.nickname)
-    );
-  }
-  const entry = session.entries.find((item) => item.id === attempt.id);
-  return entry !== undefined && entry.buyIns.length > attempt.before;
+/** 누른 결제. 결과를 받지 못하면 나중에 읽은 값과 맞춰 본다. before는 누를 때 있던 결제 기록 id다. */
+export type PayAttempt = PayTarget & {
+  nickname: string;
+  before: string[];
+  method: PaymentMethod;
+  amount: number;
+};
+
+/**
+ * 누른 뒤에 같은 구분·수단·금액의 기록이 생겼는지. 결과를 모를 때만 쓴다.
+ * 다른 기기가 넣은 똑같은 결제와는 구분되지 않아, "저장했다"가 아니라 "기록돼 있다"고 알린다.
+ */
+export function isRecorded(attempt: PayAttempt, session: GameSessionData): boolean {
+  const checkin = attempt.kind === "checkin";
+  if (checkin && session.reservations.some((item) => item.id === attempt.id)) return false;
+  const entry = session.entries.find((item) =>
+    checkin ? item.nickname === attempt.nickname : item.id === attempt.id,
+  );
+  const type = checkin ? "INITIAL" : "RE_BUY";
+  return (
+    entry?.buyIns.some(
+      (buyIn) =>
+        buyIn.type === type &&
+        buyIn.paymentMethod === attempt.method &&
+        buyIn.amount === attempt.amount &&
+        !attempt.before.includes(buyIn.id),
+    ) ?? false
+  );
+}
+
+/** 그사이 대상이 바뀌었다는 서버 오류 */
+const STALE = new Set([
+  "RESERVATION_NOT_WAITING",
+  "ALREADY_JOINED",
+  "ENTRY_OUT",
+  "GAME_SESSION_CLOSED",
+  "NOT_FOUND",
+]);
+
+/**
+ * 결제 실패의 갈래. conflict는 같은 요청 키로 앞서 보낸 결제가 저장돼 있다는 뜻이고,
+ * unknown(연결·시간 초과·서버 내부 오류)만 저장됐을 수 있다.
+ */
+export function failureKind(code: string) {
+  if (code === "REBUY_LIMIT_EXCEEDED") return "limit";
+  if (code === "REQUEST_ID_CONFLICT") return "conflict";
+  if (STALE.has(code)) return "stale";
+  if (code === "INVALID_INPUT" || code === "FORBIDDEN") return "rejected";
+  return "unknown";
 }

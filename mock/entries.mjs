@@ -5,7 +5,8 @@ export function entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, f
   const results = new Map();
   /** 같은 요청 키는 한 번만 저장한다. 내용이 다르면 REQUEST_ID_CONFLICT */
   const once = ({ clientRequestId, ...rest }, run) => {
-    const payload = JSON.stringify(rest);
+    // 서버처럼 allowOverLimit은 비교하지 않는다.
+    const payload = JSON.stringify({ ...rest, allowOverLimit: undefined });
     const previous = results.get(clientRequestId);
     if (previous && previous.payload !== payload) fail("REQUEST_ID_CONFLICT");
     if (previous) return previous.result();

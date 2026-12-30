@@ -192,7 +192,10 @@ function GuestForm({
           placeholder="예: 라쿤, 치즈…"
           value={names}
           disabled={busy}
-          onChange={(event) => setNames(event.target.value)}
+          onChange={(event) => {
+            setNames(event.target.value);
+            setNamesError("");
+          }}
         />
       </Field>
       {canReserve ? (

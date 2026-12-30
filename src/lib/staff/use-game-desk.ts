@@ -10,7 +10,9 @@ import { SAVE_FAILED } from "@/lib/messages";
 import { useMounted } from "@/lib/use-mounted";
 import {
   canPay,
-  isSaved,
+  failureKind,
+  isRecorded,
+  targetKey,
   type Entry,
   type GameData,
   type PayAttempt,
@@ -19,14 +21,14 @@ import {
 import { useStaffData } from "./use-staff-data";
 
 const CHANGED = "다른 기기에서 바뀌었어요";
-/** 그사이 대상이 바뀌었다는 서버 오류 */
-const STALE = new Set([
-  "RESERVATION_NOT_WAITING",
-  "ALREADY_JOINED",
-  "ENTRY_OUT",
-  "GAME_SESSION_CLOSED",
-  "NOT_FOUND",
-]);
+const CONFLICT = "앞서 누른 결제가 저장돼 있어요. 기록을 확인해 주세요.";
+
+function describe({ kind, nickname, method, amount }: PayAttempt) {
+  return `${nickname} ${kind === "checkin" ? "참가" : "리바이"} ${PAYMENT_LABEL[method]} ${formatWon(amount)}`;
+}
+
+/** 결과를 모르다가 읽은 값에서 확인한 결제 */
+const recorded = (attempt: PayAttempt) => `${describe(attempt)}이 기록돼 있어요`;
 
 const CHECK_IN = `
   mutation CheckIn($input: CheckInReservationInput!) {
@@ -58,9 +60,13 @@ export function useGameDesk(query: string, variables: { id: string }) {
   const [limitHit, setLimitHit] = useState(false);
   const [returning, setReturning] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  // 키는 "무엇을 어떻게"라 화면이 다시 읽혀도 같다. 같은 키로 다시 보내면 서버가 한 번만 저장한다.
+  // 요청 키는 결과가 확인될 때까지 대상마다 하나다. 같은 키로 다시 보내면 서버가 한 번만 저장하고,
+  // 수단이나 금액이 다르면 REQUEST_ID_CONFLICT로 알려 준다.
   const requestIds = useRef(new Map<string, string>());
-  const unknown = useRef(new Map<string, PayAttempt>());
+  /** 대상마다 결과를 모르는 시도들 */
+  const unknown = useRef(new Map<string, PayAttempt[]>());
+  /** 지금 보내는 중인 대상. 그 결과는 pay()가 다룬다. */
+  const paying = useRef<string | null>(null);
 
   function forget(key: string) {
     requestIds.current.delete(key);
@@ -76,18 +82,21 @@ export function useGameDesk(query: string, variables: { id: string }) {
   /** 새로 읽은 값에 맞춘다. */
   function reconcile({ gameSession }: GameData) {
     let open = panel;
-    // 응답을 잃었던 결제가 저장돼 있으면 알리고, 그 줄을 닫는다.
-    for (const [key, attempt] of unknown.current) {
-      if (!isSaved(attempt, gameSession)) continue;
+    // 응답을 잃었던 결제가 기록돼 있으면 알리고, 그 줄을 닫는다.
+    for (const [key, attempts] of unknown.current) {
+      if (key === paying.current) continue;
+      const found = attempts.find((attempt) => isRecorded(attempt, gameSession));
+      if (!found) continue;
       forget(key);
-      toast.show({ text: attempt.message });
-      if (open?.id === attempt.id) {
+      toast.show({ text: recorded(found) });
+      if (open && targetKey(open) === key) {
         closePanel();
         open = null;
       }
     }
     if (saving) return;
     if (open && !canPay(open, gameSession)) {
+      forget(targetKey(open));
       closePanel();
       toast.show({ text: CHANGED });
     }
@@ -125,22 +134,24 @@ export function useGameDesk(query: string, variables: { id: string }) {
       kind,
       id,
       nickname,
-      before: entry?.buyIns.length ?? 0,
-      message: `${nickname} ${kind === "checkin" ? "참가" : "리바이"} ${PAYMENT_LABEL[method]} ${formatWon(amount)}`,
+      before: entry?.buyIns.map((buyIn) => buyIn.id) ?? [],
+      method,
+      amount,
     };
-    const key = `${kind}|${id}|${method}|${amount}|${allowOverLimit}`;
+    const key = targetKey(panel);
     const clientRequestId = requestIds.current.get(key) ?? crypto.randomUUID();
     requestIds.current.set(key, clientRequestId);
 
     // 새 값을 읽은 뒤에 닫는다. 표시가 찍힌 줄(또는 빠진 줄)에서 초점이 이어진다.
-    const succeed = async () => {
+    const settle = async (text: string) => {
       forget(key);
-      toast.show({ text: attempt.message });
+      toast.show({ text });
       if (!mounted.current) return;
       await reload();
       if (mounted.current) closePanel();
     };
 
+    paying.current = key;
     setSaving(true);
     setFailed(false);
     try {
@@ -150,7 +161,7 @@ export function useGameDesk(query: string, variables: { id: string }) {
             ? { clientRequestId, reservationId: id, paymentMethod: method, amount }
             : { clientRequestId, entryId: id, paymentMethod: method, amount, allowOverLimit },
       });
-      await succeed();
+      await settle(describe(attempt));
     } catch (cause) {
       // 화면을 벗어났으면 결과만 알린다.
       if (!mounted.current) return toast.show({ text: SAVE_FAILED, tone: "alert" });
@@ -158,16 +169,29 @@ export function useGameDesk(query: string, variables: { id: string }) {
       if (code === "UNAUTHENTICATED") return toLogin();
       const latest = await reload();
       if (!mounted.current) return;
-      if (code === "REBUY_LIMIT_EXCEEDED") return setLimitHit(true);
-      // 저장됐는데 응답만 잃었을 수 있다.
-      if (latest && isSaved(attempt, latest.gameSession)) return await succeed();
-      if (STALE.has(code)) {
+      const failure = failureKind(code);
+      if (failure === "limit") return setLimitHit(true);
+      if (failure === "conflict") {
+        const found = unknown.current
+          .get(key)
+          ?.find((item) => latest && isRecorded(item, latest.gameSession));
+        return await settle(found ? recorded(found) : CONFLICT);
+      }
+      if (failure === "stale") {
+        forget(key);
         closePanel();
         return toast.show({ text: CHANGED });
       }
-      unknown.current.set(key, attempt);
+      if (failure === "unknown") {
+        const attempts = [...(unknown.current.get(key) ?? []), attempt];
+        unknown.current.set(key, attempts);
+        // 저장됐는데 응답만 잃었을 수 있다.
+        const found = attempts.find((item) => latest && isRecorded(item, latest.gameSession));
+        if (found) return await settle(recorded(found));
+      }
       setFailed(true);
     } finally {
+      paying.current = null;
       if (mounted.current) setSaving(false);
     }
   }
@@ -179,10 +203,15 @@ export function useGameDesk(query: string, variables: { id: string }) {
       await clientRequest(SET_OUT, { input: { entryId: entry.id, out: false } });
       toast.show({ text: `${entry.nickname}님 복귀` });
     } catch (cause) {
-      if (mounted.current && cause instanceof ApiError && cause.code === "UNAUTHENTICATED") {
-        return toLogin();
-      }
-      toast.show({ text: SAVE_FAILED, tone: "alert" });
+      if (!mounted.current) return toast.show({ text: SAVE_FAILED, tone: "alert" });
+      const code = cause instanceof ApiError ? cause.code : "NETWORK";
+      if (code === "UNAUTHENTICATED") return toLogin();
+      // 저장됐는데 응답만 잃었을 수 있다.
+      const latest = await reload();
+      const now = latest?.gameSession.entries.find((item) => item.id === entry.id);
+      if (now?.status === "ALIVE") toast.show({ text: `${entry.nickname}님 복귀` });
+      else if (failureKind(code) === "stale") toast.show({ text: CHANGED });
+      else toast.show({ text: SAVE_FAILED, tone: "alert" });
     } finally {
       if (mounted.current) {
         await reload();

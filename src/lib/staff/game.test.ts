@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   canPay,
-  isSaved,
+  failureKind,
+  isRecorded,
+  targetKey,
   parseNicknames,
   partialMessage,
   searchByNickname,
@@ -65,12 +67,43 @@ test("대상이 사라졌거나 아웃·종료면 결제할 수 없다", () => {
   assert.equal(canPay({ kind: "checkin", id: "r1" }, session({})), false);
 });
 
-test("결과를 모르던 결제는 나중에 읽은 값으로 확인한다", () => {
-  const rebuy: PayAttempt = { kind: "rebuy", id: "e1", nickname: "라쿤", before: 1, message: "" };
-  assert.equal(isSaved(rebuy, session({ entries: [entry] })), false);
-  assert.equal(isSaved(rebuy, session({ entries: [{ ...entry, buyIns: [buyIn, buyIn] }] })), true);
-  const checkin: PayAttempt = { kind: "checkin", id: "r1", nickname: "라쿤", before: 0, message: "" };
-  assert.equal(isSaved(checkin, session({ reservations: [waiting] })), false);
-  assert.equal(isSaved(checkin, session({})), false);
-  assert.equal(isSaved(checkin, session({ entries: [entry] })), true);
+const cash = { method: "CASH" as const, amount: 50000, nickname: "라쿤" };
+const rebuyBy = (id: string, paymentMethod: "CASH" | "CARD" | "POINTS", amount = 50000) => ({
+  id,
+  type: "RE_BUY" as const,
+  paymentMethod,
+  amount,
+});
+const withBuyIns = (...buyIns: GameSessionData["entries"][number]["buyIns"]) =>
+  session({ entries: [{ ...entry, buyIns: [...entry.buyIns, ...buyIns] }] });
+
+test("결과를 모르던 리바이는 같은 수단·금액의 새 기록이 있을 때만 확인된다", () => {
+  const attempt: PayAttempt = { kind: "rebuy", id: "e1", before: [buyIn.id], ...cash };
+  assert.equal(isRecorded(attempt, withBuyIns()), false);
+  assert.equal(isRecorded(attempt, withBuyIns(rebuyBy("b2", "CARD"))), false);
+  assert.equal(isRecorded(attempt, withBuyIns(rebuyBy("b2", "CASH", 10000))), false);
+  assert.equal(isRecorded(attempt, withBuyIns(rebuyBy("b2", "CARD"), rebuyBy("b3", "CASH"))), true);
+  // 누르기 전부터 있던 같은 기록은 세지 않는다.
+  const again: PayAttempt = { ...attempt, before: [buyIn.id, "b2"] };
+  assert.equal(isRecorded(again, withBuyIns(rebuyBy("b2", "CASH"))), false);
+});
+
+test("결과를 모르던 참가는 바인의 수단·금액까지 맞춰 본다", () => {
+  const attempt: PayAttempt = { kind: "checkin", id: "r1", before: [], ...cash };
+  const joined = (paymentMethod: "CASH" | "CARD", amount: number) =>
+    session({ entries: [{ ...entry, buyIns: [{ ...buyIn, type: "INITIAL", paymentMethod, amount }] }] });
+  assert.equal(isRecorded(attempt, session({ reservations: [waiting] })), false);
+  assert.equal(isRecorded(attempt, session({})), false);
+  assert.equal(isRecorded(attempt, joined("CARD", 30000)), false);
+  assert.equal(isRecorded(attempt, joined("CASH", 50000)), true);
+});
+
+test("요청 키는 대상마다 하나이고 거절된 결제는 저장 확인을 하지 않는다", () => {
+  assert.equal(targetKey({ kind: "rebuy", id: "e1" }), "rebuy|e1");
+  assert.equal(failureKind("REQUEST_ID_CONFLICT"), "conflict");
+  assert.equal(failureKind("ALREADY_JOINED"), "stale");
+  assert.equal(failureKind("REBUY_LIMIT_EXCEEDED"), "limit");
+  assert.equal(failureKind("FORBIDDEN"), "rejected");
+  assert.equal(failureKind("NETWORK"), "unknown");
+  assert.equal(failureKind("INTERNAL_ERROR"), "unknown");
 });
