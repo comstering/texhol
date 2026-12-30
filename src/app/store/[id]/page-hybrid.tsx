@@ -2,7 +2,7 @@ import { gql } from '@apollo/client';
 import { serverQuery } from '@/lib/graphql/server-client';
 import { notFound } from 'next/navigation';
 import Header from '@/components/layout/Header';
-import type { Store, GameType } from '@/lib/graphql/types';
+import type { Store, Game } from '@/lib/graphql/types';
 import { ScheduleType } from '@/lib/graphql/types';
 
 const GET_STORE_INITIAL_DATA = gql`
@@ -13,7 +13,7 @@ const GET_STORE_INITIAL_DATA = gql`
       location
       address
     }
-    gameTypesByStore(storeId: $storeId) {
+    gamesByStore(storeId: $storeId) {
       id
       name
       scheduleType
@@ -45,12 +45,12 @@ export default async function StoreDetailPage({
 }) {
   const storeId = params.id;
 
-  let storeData: { store: Store; gameTypesByStore: GameType[] } | null = null;
+  let storeData: { store: Store; gamesByStore: Game[] } | null = null;
   let error: Error | null = null;
 
   try {
     // 서버에서 초기 데이터 fetch (SSR)
-    storeData = await serverQuery<{ store: Store; gameTypesByStore: GameType[] }>(
+    storeData = await serverQuery<{ store: Store; gamesByStore: Game[] }>(
       GET_STORE_INITIAL_DATA,
       { storeId },
       {
@@ -73,7 +73,7 @@ export default async function StoreDetailPage({
         createdAt: '',
         updatedAt: '',
       },
-      gameTypesByStore: [
+      gamesByStore: [
         {
           id: 'gt1',
           name: '데일리',
@@ -92,7 +92,7 @@ export default async function StoreDetailPage({
     notFound();
   }
 
-  const { store, gameTypesByStore } = storeData;
+  const { store, gamesByStore } = storeData;
 
   return (
     <>
@@ -119,13 +119,13 @@ export default async function StoreDetailPage({
         <div className="mb-6 card p-4">
           <h3 className="font-bold mb-2">게임 종류</h3>
           <div className="flex flex-wrap gap-2">
-            {gameTypesByStore.map((gameType) => (
+            {gamesByStore.map((game) => (
               <span
-                key={gameType.id}
+                key={game.id}
                 className="px-3 py-1 bg-white/5 rounded-full text-xs"
-                title={gameType.description || undefined}
+                title={game.description || undefined}
               >
-                {gameType.name}
+                {game.name}
               </span>
             ))}
           </div>

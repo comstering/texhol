@@ -1,74 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { gql } from '@apollo/client';
+import { useQuery } from "@apollo/client/react";
 import Header from "@/components/layout/Header";
 import { StoreGrid } from "@/components/home/StoreGrid";
-import { StoreGridFragments } from "@/components/home/StoreGrid.graphql";
 import CreateStoreModal from "@/components/modals/CreateStoreModal";
-import { useMockableQuery } from "@/lib/hooks/useMockableQuery";
-import type { Store } from "@/lib/graphql/types";
-
-const GET_STORES = gql`
-  query GetStores {
-    stores {
-      ...StoreGridFragment
-    }
-  }
-  ${StoreGridFragments.store}
-`;
-
-// Mock data fallback
-const MOCK_STORES_DATA = {
-  data: {
-    stores: [
-      {
-        id: '1',
-        name: '파이널나인 샤로수길',
-        location: '서울시 관악구',
-        imageUrl: 'https://picsum.photos/seed/final9-1/600/400',
-      },
-      {
-        id: '2',
-        name: 'KMGM 이태원',
-        location: '서울시 용산구',
-        imageUrl: 'https://picsum.photos/seed/kmgm-1/600/400',
-      },
-      {
-        id: '3',
-        name: '잭팟 홀덤 강남',
-        location: '서울시 강남구',
-        imageUrl: 'https://picsum.photos/seed/jackpot-1/600/400',
-      },
-      {
-        id: '4',
-        name: '홀덤펍 홍대',
-        location: '서울시 마포구',
-        imageUrl: 'https://picsum.photos/seed/hongdae-1/600/400',
-      },
-      {
-        id: '5',
-        name: '포커클럽 판교',
-        location: '경기도 성남시',
-        imageUrl: 'https://picsum.photos/seed/pangyo-1/600/400',
-      },
-      {
-        id: '6',
-        name: '올인 홀덤 신림',
-        location: '서울시 관악구',
-        imageUrl: 'https://picsum.photos/seed/sillim-1/600/400',
-      },
-    ],
-  },
-};
+import { GET_STORES } from "@/lib/graphql/operations";
+import { useAppStore } from "@/lib/store/useAppStore";
+import type { StoresQuery } from "@/lib/graphql/types";
 
 const HomePage: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [isManagerMode, setIsManagerMode] = useState(false);
+  const isManagerMode = useAppStore((state) => state.isManagerMode);
 
-  const { data, loading, error } = useMockableQuery<{ stores: Store[] }>(GET_STORES, {
-    mockData: MOCK_STORES_DATA as any,
-  });
+  const { data, loading, error } = useQuery<StoresQuery>(GET_STORES);
 
   if (loading) {
     return (
@@ -83,7 +28,9 @@ const HomePage: React.FC = () => {
     );
   }
 
-  const stores = (data?.stores ?? []) as Array<Pick<Store, 'id' | 'name' | 'location' | 'imageUrl'>>;
+  const stores = (data?.stores ?? []) as Array<
+    Pick<StoresQuery["stores"][number], "id" | "name" | "location" | "imageUrl">
+  >;
 
   return (
     <>
@@ -110,9 +57,7 @@ const HomePage: React.FC = () => {
 
         {error && (
           <div className="mb-6 p-4 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
-            <p className="text-sm text-yellow-500">
-              ⚠️ Server connection failed. Showing mock data.
-            </p>
+            <p className="text-sm text-yellow-500">GraphQL 서버 연결을 확인해주세요.</p>
             <p className="text-xs text-gray-400 mt-1">{error.message}</p>
           </div>
         )}

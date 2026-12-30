@@ -12,7 +12,7 @@ const GET_GAME_SESSIONS = gql`
       session
       status
       createdAt
-      gameType {
+      game {
         id
         name
         description
@@ -45,7 +45,7 @@ export function GameSessionListClient({ storeId }: { storeId: string }) {
               session: 1,
               status: GameSessionStatus.RECRUITING,
               createdAt: new Date().toISOString(),
-              gameType: {
+              game: {
                 id: 'gt1',
                 name: '데일리',
                 description: '매일 진행',
@@ -104,7 +104,7 @@ export function GameSessionListClient({ storeId }: { storeId: string }) {
               className="p-3 bg-gray-800 rounded hover:bg-gray-700 cursor-pointer transition-colors"
             >
               <div className="font-medium">
-                {session.gameType?.name} #{session.session}
+                {session.game?.name} #{session.session}
               </div>
               <div className="text-xs text-gray-400 mt-1">
                 {session.status} • {session.createdAt && new Date(session.createdAt).toLocaleTimeString('ko-KR')}

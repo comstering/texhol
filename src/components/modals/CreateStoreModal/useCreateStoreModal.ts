@@ -1,10 +1,26 @@
 import { useState, useRef } from "react";
-import { useAppStore } from "@/lib/store/useAppStore";
+import { useMutation } from "@apollo/client/react";
 import { GameType, ScheduleType } from "@/types";
+import { CREATE_GAME, CREATE_STORE, GET_STORES } from "@/lib/graphql/operations";
+import type {
+  CreateGameMutation,
+  CreateGameVariables,
+  CreateStoreMutation,
+  CreateStoreVariables,
+} from "@/lib/graphql/types";
 
 export const useCreateStoreModal = (onClose: () => void) => {
-  const addStore = useAppStore((state) => state.addStore);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [createStore, { loading: isCreatingStore }] = useMutation<
+    CreateStoreMutation,
+    CreateStoreVariables
+  >(CREATE_STORE, {
+    refetchQueries: [{ query: GET_STORES }],
+  });
+  const [createGame, { loading: isCreatingGame }] = useMutation<
+    CreateGameMutation,
+    CreateGameVariables
+  >(CREATE_GAME);
 
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
@@ -78,23 +94,49 @@ export const useCreateStoreModal = (onClose: () => void) => {
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!name.trim() || !location.trim()) {
       alert("지점명과 지역은 필수 입력 항목입니다.");
       return;
     }
 
-    addStore({
-      name: name.trim(),
-      location: location.trim(),
-      address: address.trim() || "",
-      imageUrl: imageUrl.trim() || "/placeholder-store.jpg",
-      gameTypes,
-      players: [], // Empty players pool initially
-      activeGames: [],
-    });
+    try {
+      const result = await createStore({
+        variables: {
+          input: {
+            name: name.trim(),
+            location: location.trim(),
+            address: address.trim() || null,
+            imageUrl: imageUrl.trim() || "https://picsum.photos/seed/texhol-store/600/400",
+          },
+        },
+      });
 
-    onClose();
+      const storeId = result.data?.createStore.store.id;
+
+      if (storeId) {
+        await Promise.all(
+          gameTypes.map((gameType) =>
+            createGame({
+              variables: {
+                input: {
+                  storeId,
+                  name: gameType.name,
+                  scheduleType: gameType.scheduleType as CreateGameVariables["input"]["scheduleType"],
+                  dayOfWeek: gameType.dayOfWeek ?? null,
+                  description: gameType.description ?? null,
+                },
+              },
+            })
+          )
+        );
+      }
+
+      onClose();
+    } catch (error) {
+      console.error("Failed to create store:", error);
+      alert("지점 생성 중 오류가 발생했습니다.");
+    }
   };
 
   return {
@@ -125,6 +167,7 @@ export const useCreateStoreModal = (onClose: () => void) => {
     handleImageUpload,
     handleRemoveImage,
     handleSubmit,
+    isSubmitting: isCreatingStore || isCreatingGame,
 
     // Refs
     fileInputRef,

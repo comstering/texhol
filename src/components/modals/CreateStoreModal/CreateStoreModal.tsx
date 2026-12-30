@@ -33,6 +33,7 @@ export const CreateStoreModal: React.FC<CreateStoreModalProps> = ({ onClose }) =
     handleImageUpload,
     handleRemoveImage,
     handleSubmit,
+    isSubmitting,
     fileInputRef,
   } = useCreateStoreModal(onClose);
 
@@ -304,10 +305,10 @@ export const CreateStoreModal: React.FC<CreateStoreModalProps> = ({ onClose }) =
           </button>
           <button
             onClick={handleSubmit}
-            disabled={!name.trim() || !location.trim()}
+            disabled={!name.trim() || !location.trim() || isSubmitting}
             className="px-6 py-3 bg-white text-brand-black font-black text-sm uppercase tracking-widest rounded-sm hover:bg-brand-silver transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
-            지점 추가
+            {isSubmitting ? "저장 중..." : "지점 추가"}
           </button>
         </div>
       </div>

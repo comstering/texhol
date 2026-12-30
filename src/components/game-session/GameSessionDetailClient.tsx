@@ -36,7 +36,7 @@ const GET_GAME_SESSION_WITH_RESERVATIONS = gql`
       session
       status
       createdAt
-      gameType {
+      game {
         id
         name
         description
@@ -172,12 +172,12 @@ export function GameSessionDetailClient({ gameSessionId }: GameSessionDetailClie
       {/* Game Session Header */}
       <div className="card p-6">
         <h2 className="text-2xl font-bold mb-2">
-          {gameSession.gameType.name} - Session {gameSession.session}
+          {gameSession.game.name} - Session {gameSession.session}
         </h2>
         <div className="flex gap-4 text-sm text-gray-400">
           <span>Status: {gameSession.status}</span>
           <span>Created: {new Date(gameSession.createdAt).toLocaleString('ko-KR')}</span>
-          {gameSession.gameType.description && <span>{gameSession.gameType.description}</span>}
+          {gameSession.game.description && <span>{gameSession.game.description}</span>}
         </div>
       </div>
 

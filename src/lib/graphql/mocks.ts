@@ -136,7 +136,7 @@ const MOCK_GAME_SESSIONS = [
     session: 1,
     status: 'RECRUITING',
     store: MOCK_STORES_DATA[0],
-    gameType: MOCK_GAME_TYPES[0],
+    game: MOCK_GAME_TYPES[0],
     createdAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
     updatedAt: nowISO,
   },
@@ -249,8 +249,8 @@ export const GRAPHQL_MOCKS: MockedResponse[] = [
   {
     request: {
       query: gql`
-        query GetGameTypesByStore($storeId: ID!) {
-          gameTypesByStore(storeId: $storeId) {
+        query GetGamesByStore($storeId: ID!) {
+          gamesByStore(storeId: $storeId) {
             id
             name
             scheduleType
@@ -267,7 +267,7 @@ export const GRAPHQL_MOCKS: MockedResponse[] = [
     },
     result: {
       data: {
-        gameTypesByStore: MOCK_GAME_TYPES,
+        gamesByStore: MOCK_GAME_TYPES,
       },
     },
   },
@@ -282,7 +282,7 @@ export const GRAPHQL_MOCKS: MockedResponse[] = [
             session
             status
             createdAt
-            gameType {
+            game {
               id
               name
               buyIn

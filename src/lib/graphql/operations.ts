@@ -21,8 +21,8 @@ export const PLAYER_FIELDS = gql`
   }
 `;
 
-export const GAME_TYPE_FIELDS = gql`
-  fragment GameTypeFields on GameType {
+export const GAME_FIELDS = gql`
+  fragment GameFields on Game {
     id
     name
     scheduleType
@@ -52,12 +52,12 @@ export const GAME_SESSION_FIELDS = gql`
     store {
       ...StoreFields
     }
-    gameType {
-      ...GameTypeFields
+    game {
+      ...GameFields
     }
   }
   ${STORE_FIELDS}
-  ${GAME_TYPE_FIELDS}
+  ${GAME_FIELDS}
 `;
 
 export const RESERVATION_FIELDS = gql`
@@ -144,22 +144,22 @@ export const GET_PLAYER_BY_NICKNAME = gql`
   ${PLAYER_FIELDS}
 `;
 
-export const GET_GAME_TYPE = gql`
-  query GetGameType($id: ID!) {
-    gameType(id: $id) {
-      ...GameTypeFields
+export const GET_GAME = gql`
+  query GetGame($id: ID!) {
+    game(id: $id) {
+      ...GameFields
     }
   }
-  ${GAME_TYPE_FIELDS}
+  ${GAME_FIELDS}
 `;
 
-export const GET_GAME_TYPES_BY_STORE = gql`
-  query GetGameTypesByStore($storeId: ID!) {
-    gameTypesByStore(storeId: $storeId) {
-      ...GameTypeFields
+export const GET_GAMES_BY_STORE = gql`
+  query GetGamesByStore($storeId: ID!) {
+    gamesByStore(storeId: $storeId) {
+      ...GameFields
     }
   }
-  ${GAME_TYPE_FIELDS}
+  ${GAME_FIELDS}
 `;
 
 export const GET_GAME_SESSION = gql`
@@ -249,15 +249,15 @@ export const FIND_OR_CREATE_PLAYER = gql`
   ${PLAYER_FIELDS}
 `;
 
-export const CREATE_GAME_TYPE = gql`
-  mutation CreateGameType($input: CreateGameTypeInput!) {
-    createGameType(input: $input) {
-      gameType {
-        ...GameTypeFields
+export const CREATE_GAME = gql`
+  mutation CreateGame($input: CreateGameInput!) {
+    createGame(input: $input) {
+      game {
+        ...GameFields
       }
     }
   }
-  ${GAME_TYPE_FIELDS}
+  ${GAME_FIELDS}
 `;
 
 export const CREATE_GAME_SESSION = gql`

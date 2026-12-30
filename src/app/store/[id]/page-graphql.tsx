@@ -15,7 +15,7 @@ const GET_STORE_WITH_GAME_SESSIONS = gql`
       location
       address
     }
-    gameTypesByStore(storeId: $storeId) {
+    gamesByStore(storeId: $storeId) {
       id
       name
       scheduleType
@@ -27,7 +27,7 @@ const GET_STORE_WITH_GAME_SESSIONS = gql`
       session
       status
       createdAt
-      gameType {
+      game {
         id
         name
         description
@@ -43,7 +43,7 @@ const StoreDetailPage: React.FC = () => {
 
   const { data, loading, error } = useQuery<{
     store: Store;
-    gameTypesByStore: any[];
+    gamesByStore: any[];
     gameSessionsByStore: GameSession[];
   }>(GET_STORE_WITH_GAME_SESSIONS, {
     variables: { storeId },
@@ -132,7 +132,7 @@ const StoreDetailPage: React.FC = () => {
               <>
                 <div className="card p-6">
                   <h2 className="text-2xl font-bold mb-2">
-                    {selectedGame.gameType.name} - Session {selectedGame.session}
+                    {selectedGame.game.name} - Session {selectedGame.session}
                   </h2>
                   <div className="flex gap-4 text-sm text-gray-400">
                     <span>Status: {selectedGame.status}</span>
@@ -175,7 +175,7 @@ const StoreDetailPage: React.FC = () => {
                     }`}
                   >
                     <div className="font-medium">
-                      {game.gameType.name} #{game.session}
+                      {game.game.name} #{game.session}
                     </div>
                     <div className="text-xs opacity-80 mt-1">{game.status}</div>
                   </button>

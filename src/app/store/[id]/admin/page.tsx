@@ -1,258 +1,394 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMutation, useQuery } from "@apollo/client/react";
 import Header from "@/components/layout/Header";
+import {
+  CREATE_GAME,
+  CREATE_GAME_SESSION,
+  GET_GAME_ENTRIES_BY_GAME_SESSION,
+  GET_GAME_SESSIONS_BY_STORE,
+  GET_GAMES_BY_STORE,
+  GET_STORE,
+  UPDATE_GAME_SESSION_STATUS,
+} from "@/lib/graphql/operations";
 import { useAppStore } from "@/lib/store/useAppStore";
-import GameTypeManagement from "@/components/admin/GameTypeManagement";
-import BuyInStatistics from "@/components/admin/BuyInStatistics";
-import PaymentStatistics from "@/components/admin/PaymentStatistics";
+import {
+  BuyInType,
+  GameEntryStatus,
+  GameSessionStatus,
+  PaymentMethod,
+  ScheduleType,
+  type CreateGameMutation,
+  type CreateGameVariables,
+  type CreateGameSessionMutation,
+  type CreateGameSessionVariables,
+  type GameEntriesByGameSessionQuery,
+  type GamesByStoreQuery,
+  type GameSessionsByStoreQuery,
+  type GameSessionsByStoreVariables,
+  type StoreQuery,
+  type StoreIdVariables,
+  type UpdateGameSessionStatusMutation,
+  type UpdateGameSessionStatusVariables,
+} from "@/lib/graphql/types";
 
-const AdminPage: React.FC = () => {
+const WEEKDAY_NAMES = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
+
+export default function AdminPage() {
   const params = useParams();
   const router = useRouter();
-  const storeId = Number(params.id);
-
-  const store = useAppStore((state) => state.getStoreById(storeId));
+  const storeId = String(params.id);
   const isManagerMode = useAppStore((state) => state.isManagerMode);
 
-  const [startDate, setStartDate] = useState<string>(
-    new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split("T")[0]
+  const [newGameTypeName, setNewGameTypeName] = useState("");
+  const [scheduleType, setScheduleType] = useState<ScheduleType>(ScheduleType.DAILY);
+  const [dayOfWeek, setDayOfWeek] = useState(0);
+  const [description, setDescription] = useState("");
+  const [newSessionGameTypeId, setNewSessionGameTypeId] = useState("");
+  const [newSessionNumber, setNewSessionNumber] = useState(1);
+  const [selectedGameId, setSelectedGameId] = useState("");
+
+  const storeQuery = useQuery<StoreQuery, { id: string }>(GET_STORE, {
+    variables: { id: storeId },
+  });
+  const gamesQuery = useQuery<GamesByStoreQuery, StoreIdVariables>(
+    GET_GAMES_BY_STORE,
+    { variables: { storeId } }
   );
-  const [endDate, setEndDate] = useState<string>(
-    new Date().toISOString().split("T")[0]
+  const sessionsQuery = useQuery<GameSessionsByStoreQuery, GameSessionsByStoreVariables>(
+    GET_GAME_SESSIONS_BY_STORE,
+    { variables: { storeId, status: null } }
+  );
+  const entriesQuery = useQuery<GameEntriesByGameSessionQuery, { gameSessionId: string }>(
+    GET_GAME_ENTRIES_BY_GAME_SESSION,
+    {
+      variables: { gameSessionId: selectedGameId },
+      skip: !selectedGameId,
+    }
   );
 
-  const handleStartDateChange = (newStartDate: string) => {
-    setStartDate(newStartDate);
-    // If end date is before new start date, adjust end date to match start date
-    // Only validate if both are complete dates
-    if (/^\d{4}-\d{2}-\d{2}$/.test(newStartDate) && /^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
-      if (newStartDate > endDate) {
-        setEndDate(newStartDate);
-      }
+  const [createGame, createGameState] = useMutation<
+    CreateGameMutation,
+    CreateGameVariables
+  >(CREATE_GAME);
+  const [createGameSession, createGameSessionState] = useMutation<
+    CreateGameSessionMutation,
+    CreateGameSessionVariables
+  >(CREATE_GAME_SESSION);
+  const [updateGameStatus] = useMutation<
+    UpdateGameSessionStatusMutation,
+    UpdateGameSessionStatusVariables
+  >(UPDATE_GAME_SESSION_STATUS);
+
+  const store = storeQuery.data?.store;
+  const games = gamesQuery.data?.gamesByStore ?? [];
+  const sessions = sessionsQuery.data?.gameSessionsByStore ?? [];
+  const entries = entriesQuery.data?.gameEntriesByGameSession ?? [];
+
+  const stats = useMemo(() => {
+    const payment = {
+      [PaymentMethod.CASH]: 0,
+      [PaymentMethod.CARD]: 0,
+      [PaymentMethod.POINTS]: 0,
+    };
+    let initial = 0;
+    let reBuy = 0;
+    let alive = 0;
+
+    entries.forEach((entry) => {
+      if (entry.status === GameEntryStatus.ALIVE) alive += 1;
+      entry.buyInRecords.forEach((record) => {
+        payment[record.paymentMethod] += 1;
+        if (record.type === BuyInType.INITIAL) initial += 1;
+        if (record.type === BuyInType.RE_BUY) reBuy += 1;
+      });
+    });
+
+    return {
+      entries: entries.length,
+      alive,
+      initial,
+      reBuy,
+      payment,
+      totalPayments: payment.CASH + payment.CARD + payment.POINTS,
+    };
+  }, [entries]);
+
+  const refetchAdminData = async () => {
+    await Promise.all([
+      gamesQuery.refetch(),
+      sessionsQuery.refetch(),
+      selectedGameId ? entriesQuery.refetch() : Promise.resolve(),
+    ]);
+  };
+
+  const handleCreateGame = async () => {
+    if (!newGameTypeName.trim()) return;
+    try {
+      await createGame({
+        variables: {
+          input: {
+            storeId,
+            name: newGameTypeName.trim(),
+            scheduleType,
+            dayOfWeek: scheduleType === ScheduleType.WEEKLY ? dayOfWeek : null,
+            description: description.trim() || null,
+          },
+        },
+      });
+      setNewGameTypeName("");
+      setDescription("");
+      setScheduleType(ScheduleType.DAILY);
+      setDayOfWeek(0);
+      await refetchAdminData();
+    } catch (error) {
+      console.error("Failed to create game:", error);
+      alert("게임 종류 생성 중 오류가 발생했습니다.");
     }
   };
 
-  const handleEndDateChange = (newEndDate: string) => {
-    // Only validate if both are complete dates
-    if (/^\d{4}-\d{2}-\d{2}$/.test(newEndDate) && /^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
-      // Only allow end date to be set if it's not before start date
-      if (newEndDate >= startDate) {
-        setEndDate(newEndDate);
-      }
-    } else {
-      // Allow partial input
-      setEndDate(newEndDate);
+  const handleCreateGameSession = async () => {
+    const gameId = newSessionGameTypeId || games[0]?.id;
+    if (!gameId) return;
+    try {
+      const result = await createGameSession({
+        variables: {
+          input: {
+            storeId,
+            gameId,
+            session: newSessionNumber,
+          },
+        },
+      });
+      await refetchAdminData();
+      const createdId = result.data?.createGameSession.gameSession.id;
+      if (createdId) setSelectedGameId(createdId);
+    } catch (error) {
+      console.error("Failed to create game session:", error);
+      alert("게임 세션 생성 중 오류가 발생했습니다.");
     }
   };
 
-  // Redirect if not in manager mode
+  const handleStatusChange = async (gameSessionId: string, status: GameSessionStatus) => {
+    try {
+      await updateGameStatus({
+        variables: {
+          input: {
+            gameSessionId,
+            status,
+          },
+        },
+      });
+      await refetchAdminData();
+    } catch (error) {
+      console.error("Failed to update session status:", error);
+      alert("게임 상태 변경 중 오류가 발생했습니다.");
+    }
+  };
+
   if (!isManagerMode) {
     router.push(`/store/${storeId}`);
     return null;
-  }
-
-  if (!store) {
-    return (
-      <>
-        <Header />
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="text-center">
-            <h2 className="text-2xl font-bold mb-4">매장을 찾을 수 없습니다</h2>
-            <button onClick={() => router.push("/")} className="btn-secondary">
-              메인으로 돌아가기
-            </button>
-          </div>
-        </div>
-      </>
-    );
   }
 
   return (
     <>
       <Header />
       <main className="container mx-auto px-6 py-8">
-        {/* Header */}
         <div className="mb-8">
           <button
             onClick={() => router.push(`/store/${storeId}`)}
-            className="px-4 py-2 bg-white/5 text-white/80 border border-white/10 font-bold text-sm uppercase tracking-widest rounded-sm hover:bg-white/10 hover:border-white/20 hover:text-white transition-all flex items-center gap-2 mb-6 cursor-pointer group"
+            className="px-4 py-2 bg-white/5 text-white/80 border border-white/10 font-bold text-sm uppercase tracking-widest rounded-sm hover:bg-white/10 transition-all mb-6"
           >
-            <svg
-              className="w-4 h-4 transition-transform group-hover:-translate-x-1"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M10 19l-7-7m0 0l7-7m-7 7h18"
-              />
-            </svg>
             Back to Store
           </button>
           <h1 className="text-3xl font-black uppercase italic mb-2">
-            {store.name} - 관리자 페이지
+            {store?.name ?? "매장"} 관리자 페이지
           </h1>
-          <p className="text-text-secondary text-sm">{store.location}</p>
+          <p className="text-text-secondary text-sm">{store?.location}</p>
         </div>
 
-        {/* Game Type Management */}
-        <GameTypeManagement store={store} />
+        {storeQuery.error && (
+          <div className="card p-4 mb-6 border-red-500/30 text-red-300">
+            {storeQuery.error.message}
+          </div>
+        )}
 
-        {/* Date Range Filter */}
-        <div className="card p-6 my-6">
-          <div className="flex flex-col lg:flex-row lg:items-end gap-6">
-            <div className="flex-shrink-0 lg:w-auto">
-              <h3 className="text-lg font-bold mb-4">통계 기간 설정</h3>
-              <div className="flex flex-col sm:flex-row gap-4">
-                <div className="space-y-2 min-w-[200px]">
-                  <label htmlFor="start-date-input" className="text-sm font-semibold text-white/90 block">
-                    시작일
-                  </label>
-                  <div className="relative group">
-                    <input
-                      id="start-date-input"
-                      type="text"
-                      value={startDate}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        // Allow YYYY-MM-DD format
-                        if (/^\d{0,4}(-\d{0,2}(-\d{0,2})?)?$/.test(value) || value === '') {
-                          handleStartDateChange(value);
-                        }
-                      }}
-                      onBlur={(e) => {
-                        // Validate on blur
-                        const value = e.target.value;
-                        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-                          // Reset to previous valid value if invalid
-                          e.target.value = startDate;
-                        }
-                      }}
-                      placeholder="YYYY-MM-DD"
-                      maxLength={10}
-                      className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 pr-12 text-sm hover:bg-white/10 hover:border-white/20 focus:outline-none focus:border-white/40 focus:bg-white/10 transition-all"
-                    />
-                    <input
-                      id="start-date-picker"
-                      type="date"
-                      value={startDate}
-                      onChange={(e) => handleStartDateChange(e.target.value)}
-                      className="hidden"
-                    />
-                    <div
-                      onClick={() => (document.getElementById('start-date-picker') as HTMLInputElement)?.showPicker()}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded cursor-pointer hover:bg-white/10 transition-colors"
-                      title="달력으로 선택"
-                    >
-                      <svg
-                        className="w-5 h-5 text-white/60 group-hover:text-white/80 transition-colors"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                        />
-                      </svg>
-                    </div>
+        <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <div className="card p-6">
+            <h2 className="text-xl font-black uppercase italic mb-5">게임 종류</h2>
+            <div className="space-y-2 mb-6">
+              {games.length === 0 ? (
+                <p className="text-sm text-white/40">등록된 게임 종류가 없습니다.</p>
+              ) : (
+                games.map((game) => (
+                  <div key={game.id} className="bg-white/5 border border-white/10 rounded px-4 py-3">
+                    <p className="font-bold">{game.name}</p>
+                    <p className="text-xs text-white/40 mt-1">
+                      {formatSchedule(game.scheduleType, game.dayOfWeek)}
+                      {game.description ? ` · ${game.description}` : ""}
+                    </p>
                   </div>
-                </div>
+                ))
+              )}
+            </div>
 
-                <div className="flex items-end justify-center sm:pb-3">
-                  <svg className="w-5 h-5 text-white/40 rotate-90 sm:rotate-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                  </svg>
-                </div>
-
-                <div className="space-y-2 min-w-[200px]">
-                  <label htmlFor="end-date-input" className="text-sm font-semibold text-white/90 block">
-                    종료일
-                  </label>
-                  <div className="relative group">
-                    <input
-                      id="end-date-input"
-                      type="text"
-                      value={endDate}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        // Allow YYYY-MM-DD format
-                        if (/^\d{0,4}(-\d{0,2}(-\d{0,2})?)?$/.test(value) || value === '') {
-                          handleEndDateChange(value);
-                        }
-                      }}
-                      onBlur={(e) => {
-                        // Validate on blur
-                        const value = e.target.value;
-                        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-                          // Reset to previous valid value if invalid
-                          e.target.value = endDate;
-                        }
-                      }}
-                      placeholder="YYYY-MM-DD"
-                      maxLength={10}
-                      className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 pr-12 text-sm hover:bg-white/10 hover:border-white/20 focus:outline-none focus:border-white/40 focus:bg-white/10 transition-all"
-                    />
-                    <input
-                      id="end-date-picker"
-                      type="date"
-                      value={endDate}
-                      min={startDate}
-                      onChange={(e) => handleEndDateChange(e.target.value)}
-                      className="hidden"
-                    />
-                    <div
-                      onClick={() => (document.getElementById('end-date-picker') as HTMLInputElement)?.showPicker()}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded cursor-pointer hover:bg-white/10 transition-colors"
-                      title="달력으로 선택"
-                    >
-                      <svg
-                        className="w-5 h-5 text-white/60 group-hover:text-white/80 transition-colors"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                        />
-                      </svg>
-                    </div>
-                  </div>
-                </div>
+            <div className="border-t border-white/10 pt-5 space-y-3">
+              <input
+                value={newGameTypeName}
+                onChange={(event) => setNewGameTypeName(event.target.value)}
+                placeholder="게임 종류 이름"
+                className="w-full bg-white/5 border border-white/10 rounded px-3 py-3 text-sm focus:outline-none focus:border-white/30"
+              />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <select
+                  value={scheduleType}
+                  onChange={(event) => setScheduleType(event.target.value as ScheduleType)}
+                  className="bg-white/5 border border-white/10 rounded px-3 py-3 text-sm"
+                >
+                  {Object.values(ScheduleType).map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+                {scheduleType === ScheduleType.WEEKLY && (
+                  <select
+                    value={dayOfWeek}
+                    onChange={(event) => setDayOfWeek(Number(event.target.value))}
+                    className="bg-white/5 border border-white/10 rounded px-3 py-3 text-sm"
+                  >
+                    {WEEKDAY_NAMES.map((day, index) => (
+                      <option key={day} value={index}>
+                        {day}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
-              <p className="text-xs text-white/50 mt-3">
-                💡 날짜를 직접 입력하거나 달력 아이콘을 클릭하세요
-              </p>
+              <input
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder="설명"
+                className="w-full bg-white/5 border border-white/10 rounded px-3 py-3 text-sm focus:outline-none focus:border-white/30"
+              />
+              <button
+                onClick={handleCreateGame}
+                disabled={!newGameTypeName.trim() || createGameState.loading}
+                className="w-full btn-primary disabled:opacity-50"
+              >
+                게임 종류 생성
+              </button>
             </div>
           </div>
-        </div>
 
-        {/* Statistics */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-          <BuyInStatistics
-            store={store}
-            startDate={startDate}
-            endDate={endDate}
-          />
-          <PaymentStatistics
-            store={store}
-            startDate={startDate}
-            endDate={endDate}
-          />
-        </div>
+          <div className="card p-6">
+            <h2 className="text-xl font-black uppercase italic mb-5">게임 세션</h2>
+            <div className="space-y-2 mb-6 max-h-[420px] overflow-y-auto custom-scrollbar pr-1">
+              {sessions.length === 0 ? (
+                <p className="text-sm text-white/40">생성된 게임 세션이 없습니다.</p>
+              ) : (
+                sessions.map((session) => (
+                  <div
+                    key={session.id}
+                    className={`border rounded px-4 py-3 ${
+                      selectedGameId === session.id ? "bg-white text-black border-white" : "bg-white/5 border-white/10"
+                    }`}
+                  >
+                    <button
+                      onClick={() => setSelectedGameId(session.id)}
+                      className="w-full text-left"
+                    >
+                      <p className="font-bold">
+                        {session.game.name} {session.session}부
+                      </p>
+                      <p className="text-xs opacity-60 mt-1">{session.status}</p>
+                    </button>
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      {Object.values(GameSessionStatus).map((status) => (
+                        <button
+                          key={status}
+                          onClick={() => handleStatusChange(session.id, status)}
+                          disabled={session.status === status}
+                          className="px-3 py-1 bg-black/10 text-xs font-bold rounded disabled:bg-black disabled:text-white"
+                        >
+                          {status}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="border-t border-white/10 pt-5 space-y-3">
+              <select
+                value={newSessionGameTypeId || games[0]?.id || ""}
+                onChange={(event) => setNewSessionGameTypeId(event.target.value)}
+                className="w-full bg-white/5 border border-white/10 rounded px-3 py-3 text-sm"
+              >
+                {games.map((game) => (
+                  <option key={game.id} value={game.id}>
+                    {game.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                min={1}
+                value={newSessionNumber}
+                onChange={(event) => setNewSessionNumber(Math.max(1, Number(event.target.value)))}
+                className="w-full bg-white/5 border border-white/10 rounded px-3 py-3 text-sm"
+              />
+              <button
+                onClick={handleCreateGameSession}
+                disabled={games.length === 0 || createGameSessionState.loading}
+                className="w-full btn-primary disabled:opacity-50"
+              >
+                게임 세션 생성
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="grid grid-cols-1 lg:grid-cols-4 gap-4 mt-6">
+          <StatCard label="ENTRIES" value={stats.entries} />
+          <StatCard label="ALIVE" value={stats.alive} />
+          <StatCard label="INITIAL" value={stats.initial} />
+          <StatCard label="RE-BUY" value={stats.reBuy} />
+        </section>
+
+        <section className="card p-6 mt-6">
+          <h2 className="text-xl font-black uppercase italic mb-5">결제 통계</h2>
+          {!selectedGameId ? (
+            <p className="text-sm text-white/40">통계를 볼 게임 세션을 선택해주세요.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <StatCard label="현금" value={stats.payment.CASH} />
+              <StatCard label="카드" value={stats.payment.CARD} />
+              <StatCard label="포인트" value={stats.payment.POINTS} />
+            </div>
+          )}
+        </section>
       </main>
     </>
   );
-};
+}
 
-export default AdminPage;
+function formatSchedule(scheduleType: ScheduleType, dayOfWeek?: number | null) {
+  if (scheduleType === ScheduleType.DAILY) return "매일";
+  if (scheduleType === ScheduleType.WEEKLY) return `매주 ${WEEKDAY_NAMES[dayOfWeek ?? 0]}`;
+  if (scheduleType === ScheduleType.MONTHLY) return "매월";
+  return "커스텀";
+}
+
+function StatCard({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="bg-white/5 border border-white/10 rounded p-5">
+      <p className="text-[10px] text-white/40 font-black tracking-widest">{label}</p>
+      <p className="text-3xl font-black mt-1">{value}</p>
+    </div>
+  );
+}

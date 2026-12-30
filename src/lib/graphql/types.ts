@@ -54,7 +54,7 @@ export interface Player {
   updatedAt: string;
 }
 
-export interface GameType {
+export interface Game {
   id: string;
   name: string;
   scheduleType: ScheduleType;
@@ -70,7 +70,7 @@ export interface GameSession {
   session: number;
   status: GameSessionStatus;
   store: Store;
-  gameType: GameType;
+  game: Game;
   createdAt: string;
   updatedAt: string;
 }
@@ -118,7 +118,7 @@ export interface FindOrCreatePlayerInput {
   nickname: string;
 }
 
-export interface CreateGameTypeInput {
+export interface CreateGameInput {
   storeId: string;
   name: string;
   scheduleType: ScheduleType;
@@ -128,7 +128,7 @@ export interface CreateGameTypeInput {
 
 export interface CreateGameSessionInput {
   storeId: string;
-  gameTypeId: string;
+  gameId: string;
   session: number;
 }
 
@@ -190,8 +190,8 @@ export interface FindOrCreatePlayerPayload {
   player: Player;
 }
 
-export interface CreateGameTypePayload {
-  gameType: GameType;
+export interface CreateGamePayload {
+  game: Game;
 }
 
 export interface CreateGameSessionPayload {
@@ -243,12 +243,12 @@ export interface StoresQuery {
   stores: Store[];
 }
 
-export interface GameTypeQuery {
-  gameType: Nullable<GameType>;
+export interface GameQuery {
+  game: Nullable<Game>;
 }
 
-export interface GameTypesByStoreQuery {
-  gameTypesByStore: GameType[];
+export interface GamesByStoreQuery {
+  gamesByStore: Game[];
 }
 
 export interface GameSessionQuery {
@@ -296,8 +296,8 @@ export interface FindOrCreatePlayerMutation {
   findOrCreatePlayer: FindOrCreatePlayerPayload;
 }
 
-export interface CreateGameTypeMutation {
-  createGameType: CreateGameTypePayload;
+export interface CreateGameMutation {
+  createGame: CreateGamePayload;
 }
 
 export interface CreateGameSessionMutation {
@@ -378,8 +378,8 @@ export interface FindOrCreatePlayerVariables {
   input: FindOrCreatePlayerInput;
 }
 
-export interface CreateGameTypeVariables {
-  input: CreateGameTypeInput;
+export interface CreateGameVariables {
+  input: CreateGameInput;
 }
 
 export interface CreateGameSessionVariables {
