@@ -28,9 +28,11 @@ yarn-debug.log*
 yarn-error.log*
 
 # env files
-.env*.local
-# .env.production은 배포 플랫폼에서 환경 변수로 override 하는 경우 주석 해제
-# .env.production
+.env*
+!.env.example
+!.env.development
+# .env.production은 배포 플랫폼에서 환경 변수로 override 하는 경우 아래 줄 삭제
+!.env.production
 
 # vercel
 .vercel
