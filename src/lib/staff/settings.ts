@@ -116,18 +116,27 @@ export function gameInput(draft: GameDraft): GameInput {
 }
 
 /** 저장한 내용이 그대로 보이는지 */
-export function sameGame(game: GameType, input: GameInput): boolean {
+export function sameGame(game: GameInput, input: GameInput): boolean {
   return (Object.keys(input) as (keyof GameInput)[]).every((key) => game[key] === input[key]);
 }
 
 /**
- * 수정 화면의 저장은 값 전체를 보내므로, 저장 전에 지금 값(current)을 열 때의 값(opened)과 견준다.
- * saved: 보내려는 내용이 이미 보인다(응답을 잃은 내 저장 등). changed: 그사이 바뀌어 옛값으로 덮게 된다.
+ * 수정 화면의 저장은 값 전체를 보내므로, 보내기 전에 지금 값(current)을 열 때의 값(opened)과
+ * 이 화면에서 이미 보낸 값(sent)에 견준다. sent는 저장됐을 수도 있어 남의 변경으로 보지 않는다.
+ * unchanged: 바꾼 것이 없다. saved: 보내려는 내용이 이미 보인다. changed: 옛값으로 덮게 된다.
  */
-export function editState(current: GameType | undefined, opened: GameType, input: GameInput) {
+export function editState(
+  current: GameType | undefined,
+  opened: GameType,
+  sent: GameInput[],
+  input: GameInput,
+) {
+  // 다른 값을 보낸 적이 있으면, 그 저장이 뒤늦게 반영될 수 있어 보내지 않고 끝내지 않는다.
+  const settled = sent.every((item) => sameGame(item, input));
+  if (sent.length === 0 && sameGame(opened, input)) return "unchanged";
   if (!current) return "changed";
-  if (sameGame(current, input)) return "saved";
-  return sameGame(current, opened) ? "save" : "changed";
+  if (settled && sameGame(current, input)) return "saved";
+  return [opened, input, ...sent].some((item) => sameGame(current, item)) ? "save" : "changed";
 }
 
 /** "매주 토 21:00" */

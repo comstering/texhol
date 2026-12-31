@@ -16,6 +16,7 @@ import {
   gameProblems,
   sameGame,
   type GameDraft,
+  type GameInput,
   type GameType,
   type ScheduleType,
 } from "@/lib/staff/settings";
@@ -60,6 +61,8 @@ export function GameSheet({
   const formRef = useRef<HTMLFormElement>(null);
   /** 결과를 모른 뒤 다시 눌러도 처음 누를 때의 목록과 견준다. */
   const attempt = useRef<{ key: string; existed: boolean } | null>(null);
+  /** 이 화면에서 보낸 값. 응답을 잃었으면 저장됐을 수 있다. */
+  const sent = useRef<GameInput[]>([]);
   const { run, saving, error, duplicate, clear } = useSettingSave({ reload, onGone: onClose });
   const nameProblem = duplicate ? DUPLICATE_NAME : problems.name;
 
@@ -97,8 +100,9 @@ export function GameSheet({
       close();
     };
     if (game) {
-      if (sameGame(game, input)) return close();
-      const state = editState(games.find((item) => item.id === game.id), game, input);
+      const current = games.find((item) => item.id === game.id);
+      const state = editState(current, game, sent.current, input);
+      if (state === "unchanged") return close();
       if (state === "saved") return done();
       if (state === "changed") {
         toast.show({ text: CHANGED });
@@ -111,6 +115,7 @@ export function GameSheet({
         ? attempt.current.existed
         : games.some((item) => item.name === input.name);
     attempt.current = { key, existed };
+    sent.current.push(input);
     void run({
       key,
       mutation: game ? UPDATE : CREATE,
