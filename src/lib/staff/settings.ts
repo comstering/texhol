@@ -120,6 +120,16 @@ export function sameGame(game: GameType, input: GameInput): boolean {
   return (Object.keys(input) as (keyof GameInput)[]).every((key) => game[key] === input[key]);
 }
 
+/**
+ * 수정 화면의 저장은 값 전체를 보내므로, 저장 전에 지금 값(current)을 열 때의 값(opened)과 견준다.
+ * saved: 보내려는 내용이 이미 보인다(응답을 잃은 내 저장 등). changed: 그사이 바뀌어 옛값으로 덮게 된다.
+ */
+export function editState(current: GameType | undefined, opened: GameType, input: GameInput) {
+  if (!current) return "changed";
+  if (sameGame(current, input)) return "saved";
+  return sameGame(current, opened) ? "save" : "changed";
+}
+
 /** "매주 토 21:00" */
 export function scheduleLabel({ scheduleType, dayOfWeek, startTime }: GameType): string {
   const day = scheduleType === "WEEKLY" && dayOfWeek ? ` ${WEEKDAYS[dayOfWeek - 1]}` : "";

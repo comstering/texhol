@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   accountProblems,
+  editState,
   gameDraft,
   gameInput,
   gameProblems,
@@ -47,6 +48,17 @@ test("저장한 내용과 다시 읽은 게임을 비교하고 주기를 읽기 
   assert.equal(scheduleLabel(game), "매주 토 19:00");
   assert.equal(scheduleLabel({ ...game, scheduleType: "MONTHLY", dayOfWeek: null }), "매월 19:00");
   assert.deepEqual(gameDraft(game).rebuyLimit, "");
+});
+
+test("열어 둔 사이 바뀐 게임은 옛값으로 덮지 않는다", () => {
+  const opened: GameType = { id: "1", ...gameInput(draft) };
+  const mine = gameInput({ ...draft, rebuyLimit: "5" });
+  assert.equal(editState(opened, opened, mine), "save");
+  assert.equal(editState({ ...opened, buyInAmount: 70_000 }, opened, mine), "changed");
+  assert.equal(editState({ ...opened, active: false }, opened, mine), "changed");
+  assert.equal(editState(undefined, opened, mine), "changed");
+  // 응답을 잃은 내 저장이 뒤늦게 보인다.
+  assert.equal(editState({ id: "1", ...mine }, opened, mine), "saved");
 });
 
 test("계정의 이름, 아이디, 비밀번호 제한", () => {

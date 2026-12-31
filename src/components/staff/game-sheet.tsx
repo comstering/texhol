@@ -10,6 +10,7 @@ import { useToast } from "@/components/ui/toast";
 import {
   SCHEDULE_LABEL,
   WEEKDAYS,
+  editState,
   gameDraft,
   gameInput,
   gameProblems,
@@ -18,6 +19,7 @@ import {
   type GameType,
   type ScheduleType,
 } from "@/lib/staff/settings";
+import { CHANGED } from "@/lib/messages";
 import { useSettingSave } from "@/lib/staff/use-setting-save";
 
 const CREATE = `
@@ -90,7 +92,19 @@ export function GameSheet({
     setProblems(Object.fromEntries(found));
     if (found.length > 0) return focus(found[0][0]);
     const input = gameInput(draft);
-    if (game && sameGame(game, input)) return close();
+    const done = () => {
+      toast.show({ text: "게임 종류를 저장했어요" });
+      close();
+    };
+    if (game) {
+      if (sameGame(game, input)) return close();
+      const state = editState(games.find((item) => item.id === game.id), game, input);
+      if (state === "saved") return done();
+      if (state === "changed") {
+        toast.show({ text: CHANGED });
+        return close();
+      }
+    }
     const key = JSON.stringify([game?.id, input]);
     const existed =
       attempt.current?.key === key
@@ -105,10 +119,7 @@ export function GameSheet({
         game
           ? latest.games.some((item) => item.id === game.id && sameGame(item, input))
           : !existed && latest.games.some((item) => sameGame(item, input)),
-      done: () => {
-        toast.show({ text: "게임 종류를 저장했어요" });
-        close();
-      },
+      done,
     });
   }
 
