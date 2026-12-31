@@ -22,9 +22,11 @@ import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { Stats } from "@/components/ui/stats";
 import { StatusPill } from "@/components/ui/status-pill";
 import { TopBar } from "@/components/ui/top-bar";
-import { GAME_STATUS_LABEL, type Role } from "@/lib/domain";
-import { GAME_TABS, searchByNickname, type GameTab } from "@/lib/staff/game";
+import { GAME_STATUS_LABEL, type GameStatus, type Role } from "@/lib/domain";
+import { formatBusinessDate } from "@/lib/format";
+import { GAME_TABS, PAYMENT_FIELDS, searchByNickname, type GameTab } from "@/lib/staff/game";
 import { useGameDesk } from "@/lib/staff/use-game-desk";
+import { useStaffData } from "@/lib/staff/use-staff-data";
 import { AddGuests } from "./add-guests";
 import { EntrySheet } from "./entry-sheet";
 import { EntryList, PaymentTable, WaitingList } from "./game-panels";
@@ -33,22 +35,22 @@ import { PayPanel } from "./pay-panel";
 import { ReservationSheet } from "./reservation-sheet";
 import { STATUS_BUTTON_ID, StatusSheet } from "./status-sheet";
 
-const PAYMENT_FIELDS = "buyIn { count amount } rebuy { count amount } total { count amount }";
 const GAME = `
   query Game($id: ID!) {
     gameSession(id: $id) {
-      id round status game { name buyInAmount rebuyAmount rebuyLimit }
+      id round status businessDate game { name buyInAmount rebuyAmount rebuyLimit }
       waitingCount entryCount activeCount totalEntries
       reservations { id number nickname arrivalTime }
       entries { id nickname status fromReservation buyIns { id type paymentMethod amount createdAt } }
-      payments {
-        cash { ${PAYMENT_FIELDS} }
-        card { ${PAYMENT_FIELDS} }
-        points { ${PAYMENT_FIELDS} }
-        total { ${PAYMENT_FIELDS} }
-      }
+      payments { ${PAYMENT_FIELDS} }
     }
-    businessDay { gameSessions { id game { name } round status } }
+    businessDay { date gameSessions { id game { name } round status } }
+  }
+`;
+/** 지난 영업일 게임을 열었을 때 게임 전환에 보일 그날의 게임 */
+const DAY_GAMES = `
+  query DayGames($date: String!) {
+    businessReport(date: $date) { gameSessions { id game { name } round status } }
   }
 `;
 
@@ -79,11 +81,20 @@ export function GameBoard({
     if (searchOpen) searchRef.current?.focus();
   }, [searchOpen]);
 
+  // 지난 영업일의 게임(점장이 S-04에서 연 것)은 제목에 날짜를 붙이고 S-04로 돌아간다.
+  const viewed = data?.gameSession.businessDate;
+  const pastDate = viewed && viewed !== data.businessDay.date ? viewed : null;
   // 저장 중에는 벗어나지 못하게 뒤로 가기를 막는다.
   const topBar = (
     <TopBar
-      title={storeName}
-      back={{ href: "/staff", label: "오늘 운영으로", disabled: busy }}
+      // 좁아도 날짜가 잘리지 않게 앞에 둔다.
+      title={pastDate ? `${formatBusinessDate(pastDate)} · ${storeName}` : storeName}
+      back={{
+        ...(pastDate
+          ? { href: `/staff/report?date=${pastDate}`, label: "영업일 현황으로" }
+          : { href: "/staff", label: "오늘 운영으로" }),
+        disabled: busy,
+      }}
       action={<LogoutButton />}
     />
   );
@@ -112,6 +123,13 @@ export function GameBoard({
   // 휴대폰은 고른 탭만, 700px부터는 모두 보인다.
   const tabClass = (name: GameTab) => (tab === name ? "" : "max-tab:hidden");
 
+  const switcherProps = {
+    currentId: id,
+    disabled: busy,
+    // 지금 게임을 다시 누르면 보던 탭을 둔다.
+    hrefFor: (gameId: string) =>
+      gameId === id && tabParam ? `/staff/games/${gameId}?tab=${tab}` : `/staff/games/${gameId}`,
+  };
   // 종료한 게임은 조회만 한다.
   const editable = session !== undefined && session.status !== "CLOSED";
   const sheet = desk.sheet;
@@ -151,22 +169,11 @@ export function GameBoard({
     <>
       {topBar}
       <main className={editable ? "pb-28 tab:pb-8" : "pb-[max(32px,env(safe-area-inset-bottom))]"}>
-        {data ? (
-          <GameSwitcher
-            games={data.businessDay.gameSessions.map((item) => ({
-              id: item.id,
-              name: item.game.name,
-              session: item.round,
-              status: item.status,
-            }))}
-            currentId={id}
-            // 지금 게임을 다시 누르면 보던 탭을 둔다.
-            disabled={busy}
-            hrefFor={(gameId) =>
-              gameId === id && tabParam ? `/staff/games/${gameId}?tab=${tab}` : `/staff/games/${gameId}`
-            }
-          />
-        ) : null}
+        {!data ? null : pastDate ? (
+          <PastSwitcher date={pastDate} current={data.gameSession} {...switcherProps} />
+        ) : (
+          <GameSwitcher games={data.businessDay.gameSessions.map(switcherGame)} {...switcherProps} />
+        )}
         <div className="mx-auto grid w-full max-w-310 grid-cols-1 gap-3 px-4 py-3">
           <OfflineNotice since={data && failure ? loadedAt : null} />
           {session && !editable ? (
@@ -414,4 +421,34 @@ export function GameBoard({
       </main>
     </>
   );
+}
+
+type DayGame = { id: string; game: { name: string }; round: number; status: GameStatus };
+
+/**
+ * 지난 영업일 게임의 전환: 그날의 게임을 읽어 보인다.
+ * 읽기 전이나 실패하면 지금 게임만 둔다.
+ */
+function PastSwitcher({
+  date,
+  current,
+  ...props
+}: { date: string; current: DayGame } & Pick<
+  React.ComponentProps<typeof GameSwitcher>,
+  "currentId" | "hrefFor" | "disabled"
+>) {
+  const variables = useMemo(() => ({ date }), [date]);
+  const { data } = useStaffData<{ businessReport: { gameSessions: DayGame[] } }>({
+    query: DAY_GAMES,
+    variables,
+  });
+  // 지금 게임의 상태는 게임 조회가 더 새롭다.
+  const games = (data?.businessReport.gameSessions ?? [current]).map((item) =>
+    item.id === current.id ? current : item,
+  );
+  return <GameSwitcher games={games.map(switcherGame)} {...props} />;
+}
+
+function switcherGame(item: DayGame) {
+  return { id: item.id, name: item.game.name, session: item.round, status: item.status };
 }

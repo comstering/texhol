@@ -126,3 +126,9 @@ export const todaySessions = () => [
   },
   { id: "100", gameId: "1", round: 1, startTime: "19:00", status: "CLOSED", reservations: [], entries: entries("100", 8, 0, 50000) },
 ];
+
+/** 전날 영업일의 끝난 게임 둘 */
+export const pastSessions = () => [
+  { id: "90", gameId: "1", round: 1, startTime: "19:00", status: "CLOSED", reservations: [], entries: entries("90", 6, 0, 50000) },
+  { id: "91", gameId: "2", round: 1, startTime: "21:00", status: "CLOSED", reservations: [], entries: entries("91", 9, 0, 30000) },
+];

@@ -20,12 +20,23 @@ export type Tally = { count: number; amount: number };
 export type MethodSummary = { buyIn: Tally; rebuy: Tally; total: Tally };
 export type PaymentSummary = Record<"cash" | "card" | "points" | "total", MethodSummary>;
 
+const METHOD_FIELDS = "buyIn { count amount } rebuy { count amount } total { count amount }";
+/** PaymentSummary를 읽는 GraphQL 선택 */
+export const PAYMENT_FIELDS = `
+  cash { ${METHOD_FIELDS} }
+  card { ${METHOD_FIELDS} }
+  points { ${METHOD_FIELDS} }
+  total { ${METHOD_FIELDS} }
+`;
+
 /** S-03이 읽는 것 */
 export type GameData = {
   gameSession: {
     id: string;
     round: number;
     status: GameStatus;
+    /** 이 게임의 영업일 "YYYY-MM-DD" */
+    businessDate: string;
     game: { name: string; buyInAmount: number; rebuyAmount: number; rebuyLimit: number | null };
     waitingCount: number;
     entryCount: number;
@@ -37,6 +48,8 @@ export type GameData = {
   };
   /** 게임 전환 탭 */
   businessDay: {
+    /** 지금의 영업일 */
+    date: string;
     gameSessions: { id: string; game: { name: string }; round: number; status: GameStatus }[];
   };
 };

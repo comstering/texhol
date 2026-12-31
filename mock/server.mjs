@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { buildSchema, graphql, GraphQLError } from "graphql";
-import { accounts, gameTypes, mockPassword, stores, todaySessions } from "./data.mjs";
+import { accounts, gameTypes, mockPassword, pastSessions, stores, todaySessions } from "./data.mjs";
 import { entryResolvers } from "./entries.mjs";
 
 const port = Number(process.env.MOCK_PORT ?? 4000);
@@ -33,8 +33,14 @@ const sessionCookie = (value, maxAge) =>
   // 서버와 달리 Secure를 붙이지 않는다(http로 띄우는 개발용).
   `texhol_session=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax`;
 
-/** MOCK_EMPTY=1이면 오늘 연 게임이 없는 상태로 시작한다. */
-const gameSessions = (process.env.MOCK_EMPTY ? [] : todaySessions()).map((item) => ({ ...item, date: businessDate() }));
+/** 영업일에서 days일 전 */
+const daysBefore = (date, days) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+/** MOCK_EMPTY=1이면 오늘 연 게임이 없는 상태로 시작한다. 지난 영업일 게임은 S-04에서 본다. */
+const gameSessions = [
+  ...(process.env.MOCK_EMPTY ? [] : todaySessions()).map((item) => ({ ...item, date: businessDate() })),
+  ...pastSessions().map((item) => ({ ...item, date: daysBefore(businessDate(), 1) })),
+];
 const opened = new Map();
 
 const nextRound = (gameId) =>
@@ -69,7 +75,11 @@ const sortedSessions = (date) => {
   const order = (item) => `${item.status === "CLOSED" ? 1 : 0}${item.startTime < "06:00" ? 1 : 0}${item.startTime}`;
   return sessionsOf(date).sort((a, b) => order(a).localeCompare(order(b))).map(sessionOf);
 };
-const dayOf = (date) => ({ date, gameSessions: () => sortedSessions(date) });
+const dayOf = (date) => ({
+  date,
+  gameSessions: () => sortedSessions(date),
+  payments: () => paymentsOf(sessionsOf(date).flatMap((item) => item.entries)),
+});
 const today = () => dayOf(businessDate());
 
 const rootValue = {
@@ -111,6 +121,11 @@ const rootValue = {
     return sessionOf(item);
   },
   me: (_, context) => signedIn(context),
+  businessReport: ({ date }, context) => {
+    const account = signedIn(context);
+    if (account.role === "STAFF" && date !== businessDate()) fail("FORBIDDEN");
+    return dayOf(date);
+  },
   businessDay: (_, context) => signedIn(context) && today(),
   login: ({ input }, context) => {
     const loginId = input.loginId.trim().toLowerCase();

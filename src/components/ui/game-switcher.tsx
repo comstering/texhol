@@ -32,7 +32,8 @@ export function GameSwitcher({
     const current = nav?.querySelector<HTMLElement>("[aria-current]");
     if (!nav || !current) return;
     nav.scrollLeft = current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
-  }, [currentId]);
+    // 지난 영업일은 목록이 늦게 채워진다.
+  }, [currentId, games.length]);
 
   return (
     <nav ref={navRef} aria-label="게임 전환" className="relative flex gap-1 overflow-x-auto bg-surface px-3 pt-2 [scrollbar-width:none]">

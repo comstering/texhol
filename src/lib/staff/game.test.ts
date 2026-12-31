@@ -50,6 +50,7 @@ const session = (over: Partial<GameSessionData>): GameSessionData => ({
   id: "1",
   round: 1,
   status: "RECRUITING",
+  businessDate: "2026-12-31",
   game: { name: "몬스터", buyInAmount: 50000, rebuyAmount: 50000, rebuyLimit: 3 },
   waitingCount: 0,
   entryCount: 0,

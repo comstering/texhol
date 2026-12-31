@@ -37,7 +37,7 @@ export function TodayBoard({ role }: { role: Role }) {
   const sessions = today?.businessDay.gameSessions;
 
   return (
-    <main className="mx-auto w-full max-w-310 px-4 py-5 pb-[max(32px,env(safe-area-inset-bottom))]">
+    <main className="mx-auto w-full max-w-310 px-4 py-5 pb-[calc(104px+env(safe-area-inset-bottom))] tab:pb-8">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id={HEADING_ID} tabIndex={-1} className="text-xl font-bold focus:outline-none">
