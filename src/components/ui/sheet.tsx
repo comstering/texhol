@@ -89,14 +89,15 @@ export function Sheet({
         event.preventDefault();
         if (!busy) onClose();
       }}
-      // 뒤로 가기 제스처처럼 cancel 없이 닫히는 경우. 저장 중이면 다시 연다.
+      // 뒤로 가기 제스처처럼 cancel 없이 닫히는 경우. 먼저 다시 열고 닫기를 묻는다.
+      // 부모가 닫지 않으면(저장 중, 닫기 확인) 시트와 입력이 남고, 확인창은 그 위에 뜬다.
       onClose={(event) => {
         if (event.target !== event.currentTarget) return;
         const dialog = dialogRef.current;
         if (!open || !dialog || dialog.open) return;
-        if (!busy) return onClose();
         dialog.showModal();
         titleRef.current?.focus();
+        if (!busy) onClose();
       }}
       onPointerDown={(event) => {
         pressedOutside.current = isOutside(event);

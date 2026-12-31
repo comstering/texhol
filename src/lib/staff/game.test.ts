@@ -125,6 +125,10 @@ test("요청 키는 대상마다 하나이고 거절된 결제는 저장 확인�
 
 test("정정 실패는 결과를 모를 때만 다시 읽은 값을 본다", () => {
   assert.equal(correctionOutcome("DUPLICATE_NICKNAME", false, false), "duplicate");
+  assert.equal(correctionOutcome("DUPLICATE_GAME_NAME", false, false), "duplicate");
+  // 결과를 모른 새 항목을 다시 보냈더니 겹친다면 앞 요청이 저장한 것이다.
+  assert.equal(correctionOutcome("DUPLICATE_LOGIN_ID", false, true, true), "saved");
+  assert.equal(correctionOutcome("DUPLICATE_LOGIN_ID", false, false, true), "duplicate");
   assert.equal(correctionOutcome("NOT_FOUND", false, true), "gone");
   assert.equal(correctionOutcome("RESERVATION_NOT_WAITING", false, false), "gone");
   assert.equal(correctionOutcome("FORBIDDEN", false, true), "failed");
