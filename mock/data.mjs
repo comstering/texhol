@@ -65,9 +65,10 @@ export const accounts = [
 
 /** 스태프 화면의 예시 게임 종류. 메모리에서 바뀌며 공개 화면의 데이터와는 따로다. */
 export const gameTypes = [
-  { id: "1", name: "몬스터", startTime: "19:00", buyInAmount: 50000, rebuyAmount: 50000, rebuyLimit: 3, active: true },
-  { id: "2", name: "데일리", startTime: "21:00", buyInAmount: 30000, rebuyAmount: 30000, rebuyLimit: null, active: true },
-  { id: "3", name: "주말 딥스택 스페셜 토너먼트", startTime: "14:00", buyInAmount: 100000, rebuyAmount: 100000, rebuyLimit: 0, active: true },
+  { id: "1", name: "몬스터", scheduleType: "DAILY", dayOfWeek: null, startTime: "19:00", buyInAmount: 50000, rebuyAmount: 50000, rebuyLimit: 3, minPlayers: 6, description: "바인 5만 원, 리바이 3회까지", active: true },
+  { id: "2", name: "데일리", scheduleType: "DAILY", dayOfWeek: null, startTime: "21:00", buyInAmount: 30000, rebuyAmount: 30000, rebuyLimit: null, minPlayers: null, description: null, active: true },
+  { id: "3", name: "주말 딥스택 스페셜 토너먼트", scheduleType: "WEEKLY", dayOfWeek: 6, startTime: "14:00", buyInAmount: 100000, rebuyAmount: 100000, rebuyLimit: 0, minPlayers: 8, description: null, active: true },
+  { id: "4", name: "월말 프리롤", scheduleType: "MONTHLY", dayOfWeek: null, startTime: "20:00", buyInAmount: 0, rebuyAmount: 0, rebuyLimit: 1, minPlayers: null, description: null, active: false },
 ];
 
 const NICKNAMES = [

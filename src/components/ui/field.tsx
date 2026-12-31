@@ -78,3 +78,11 @@ export function TextArea({
   const control = useFieldControl();
   return <textarea {...props} {...control} className={`${inputClass} resize-y ${className}`} />;
 }
+
+export function Select({
+  className = "",
+  ...props
+}: Omit<React.ComponentProps<"select">, "id">) {
+  const control = useFieldControl();
+  return <select {...props} {...control} className={`${inputClass} ${className}`} />;
+}

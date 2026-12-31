@@ -229,7 +229,8 @@ export function correctionOutcome(
   applied: boolean | null,
   afterUnknown = false,
 ) {
-  if (code === "DUPLICATE_NICKNAME") return "duplicate";
+  // 닉네임, 게임 이름, 아이디. 앞서 보낸 새 항목이 저장돼 있으면 겹친다고 온다.
+  if (code.startsWith("DUPLICATE_")) return afterUnknown && applied ? "saved" : "duplicate";
   if (GONE.has(code)) return afterUnknown && applied ? "saved" : "gone";
   if (!unsure) {
     if (!afterUnknown) return "failed";

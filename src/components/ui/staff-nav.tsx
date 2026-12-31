@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CardsThree, Receipt } from "@phosphor-icons/react/ssr";
+import { CardsThree, Receipt, SlidersHorizontal, Storefront } from "@phosphor-icons/react/ssr";
 import type { Role } from "@/lib/domain";
 
 const ITEMS = [
   { href: "/staff", label: "오늘 운영", Icon: CardsThree, ownerOnly: false },
   { href: "/staff/report", label: "현황", Icon: Receipt, ownerOnly: false },
-  // 게임 설정(S-05)과 매장·계정(S-06)은 화면을 만들 때 ownerOnly 항목으로 더한다.
+  { href: "/staff/settings/games", label: "게임 설정", Icon: SlidersHorizontal, ownerOnly: true },
+  { href: "/staff/settings/store", label: "매장·계정", Icon: Storefront, ownerOnly: true },
 ];
 
 /** 휴대폰은 하단 고정 탭, 700px부터 상단 가로. 점장 항목은 스태프에게 렌더하지 않는다. */

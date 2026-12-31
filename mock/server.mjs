@@ -8,6 +8,7 @@ import { createServer } from "node:http";
 import { buildSchema, graphql, GraphQLError } from "graphql";
 import { accounts, gameTypes, mockPassword, pastSessions, stores, todaySessions } from "./data.mjs";
 import { entryResolvers } from "./entries.mjs";
+import { settingsResolvers } from "./settings.mjs";
 
 const port = Number(process.env.MOCK_PORT ?? 4000);
 /** 느린 서버를 흉내 낸다(로딩 표시 확인용). */
@@ -23,7 +24,11 @@ const LOCK_MS = 60_000;
 const fail = (code) => {
   throw new GraphQLError(code, { extensions: { code } });
 };
-const signedIn = (context) => sessions.get(context.token) ?? fail("UNAUTHENTICATED");
+/** 비활성 계정은 이미 로그인한 세션도 거절한다(AC-151). */
+const signedIn = (context) => {
+  const account = sessions.get(context.token);
+  return account?.active ? account : fail("UNAUTHENTICATED");
+};
 /** MOCK_NOW(예: 2026-12-31T05:59:00+09:00)를 주면 그 시각부터 흐른다. 06:00 경계 확인용. */
 const clockOffset = process.env.MOCK_NOW ? Date.parse(process.env.MOCK_NOW) - Date.now() : 0;
 /** 06:00에 바뀌는 한국 시간의 영업일 */
@@ -84,7 +89,7 @@ const today = () => dayOf(businessDate());
 
 const rootValue = {
   ...entryResolvers({ gameSessions, gameTypes, sessionOf, signedIn, fail, businessDate }),
-  games: (_, context) => signedIn(context) && gameTypes.filter((type) => type.active).map(gameOf),
+  ...settingsResolvers({ accounts, gameTypes, gameOf, signedIn, fail }),
   openGameSession: ({ input }, context) => {
     signedIn(context);
     const type = gameTypes.find((item) => item.id === input.gameId) ?? fail("NOT_FOUND");
@@ -132,7 +137,7 @@ const rootValue = {
     const record = failures.get(loginId) ?? { count: 0, until: 0 };
     if (record.until > Date.now()) fail("LOGIN_LOCKED");
     const account = accounts.find((item) => item.loginId === loginId);
-    if (!account || input.password !== mockPassword) {
+    if (!account?.active || input.password !== (account.password ?? mockPassword)) {
       const count = record.count + 1;
       failures.set(loginId, { count: count % 5, until: count >= 5 ? Date.now() + LOCK_MS : 0 });
       fail(count >= 5 ? "LOGIN_LOCKED" : "LOGIN_FAILED");
